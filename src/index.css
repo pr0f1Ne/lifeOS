@@ -1,0 +1,13 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+/* Cú pháp import mới của Tailwind v4 */
+@import "tailwindcss";
+
+/* Lệnh bắt buộc Tailwind v4 phải đọc file config màu sắc của chúng ta */
+@config "../tailwind.config.js";
+
+@layer base {
+  body {
+    @apply bg-bg-light text-slate-800 font-sans antialiased;
+  }
+}
