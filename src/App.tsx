@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import Layout from './components/Layout';
 import DataDashboard from './pages/DataDashboard';
 import StudyDashboard from './pages/StudyDashboard';
@@ -10,7 +10,7 @@ import Welcome from './pages/Welcome';
 export default function App() {
   const [hasOnboarded, setHasOnboarded] = useState(false);
   const [currentMenu, setCurrentMenu] = useState('data'); 
-  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [, setSelectedProjectId] = useState<string | null>(null);
 
   const handleOnboardingSelect = (path: string) => {
     setCurrentMenu(path);

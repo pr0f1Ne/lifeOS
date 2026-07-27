@@ -1,8 +1,8 @@
-import React, { useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { 
   Target, Sprout, TrendingUp, AlertCircle, Plus, 
   CheckCircle2, Circle, X, BrainCircuit,
-  Briefcase, GraduationCap, Link2, Trash2, Edit2, Save
+  Briefcase, GraduationCap, Link2, Trash2
 } from 'lucide-react';
 
 type Skill = { id: string; name: string; currentLevel: number; targetLevel: number; };
@@ -14,6 +14,8 @@ interface GrowthGoal {
   targetDate: string; status: 'Active' | 'Completed' | 'Archived';
   skills: Skill[]; planSteps: PlanStep[]; connectedData: ConnectedData[];
 }
+
+type NewGoalForm = Pick<GrowthGoal, 'title' | 'area' | 'priority' | 'targetDate'>;
 
 function usePersonalGrowth() {
   const [goals, setGoals] = useState<GrowthGoal[]>([
@@ -60,16 +62,16 @@ function usePersonalGrowth() {
   };
 
   const insights = useMemo(() => {
-    let activeGoals = goals.filter(g => g.status === 'Active');
+    const activeGoals = goals.filter(g => g.status === 'Active');
     if (activeGoals.length === 0) return { type: 'empty', message: 'Tạo mục tiêu mới để nhận đề xuất thực tế.' };
     
     let biggestGap = 0; let targetSkill: Skill | null = null; let relatedGoal: GrowthGoal | null = null;
-    activeGoals.forEach(goal => {
-      goal.skills.forEach(skill => {
+    for (const goal of activeGoals) {
+      for (const skill of goal.skills) {
         const gap = skill.targetLevel - skill.currentLevel;
         if (gap > biggestGap) { biggestGap = gap; targetSkill = skill; relatedGoal = goal; }
-      });
-    });
+      }
+    }
 
     if (targetSkill && relatedGoal) {
       return {
@@ -121,7 +123,7 @@ export default function PersonalDashboard() {
   
   // UI States
   const [isGoalFormOpen, setIsGoalFormOpen] = useState(false);
-  const [newGoalForm, setNewGoalForm] = useState({ title: '', area: 'Career', priority: 'Medium' as 'Medium', targetDate: '' });
+  const [newGoalForm, setNewGoalForm] = useState<NewGoalForm>({ title: '', area: 'Career', priority: 'Medium', targetDate: '' });
   const [newSkill, setNewSkill] = useState({ name: '', target: 100 });
   const [newPlan, setNewPlan] = useState('');
 

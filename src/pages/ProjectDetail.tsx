@@ -10,7 +10,6 @@ import {
   Circle,
   Plus,
   X,
-  ChevronRight,
   Download,
   Activity,
   Flag,
@@ -23,7 +22,6 @@ import {
   Trash2,
   Edit2,
   Undo2,
-  Pin,
   ListFilter,
   Maximize2,
   Minimize2,
@@ -191,12 +189,6 @@ export default function ProjectDetail() {
     );
     setSelectedTasks([]);
     showToast(`Đã cập nhật trạng thái cho ${selectedTasks.length} tasks!`);
-  };
-
-  const handleBulkDelete = () => {
-    setTasks(tasks.filter((t) => !selectedTasks.includes(t.id)));
-    setSelectedTasks([]);
-    showToast(`Đã xóa ${selectedTasks.length} tasks!`);
   };
 
   // --- LOGIC: CONDITIONAL FORMATTING (MÀU HẠN CHÓT) ---
@@ -530,29 +522,6 @@ export default function ProjectDetail() {
     e.stopPropagation();
     setConnecting(taskId);
     showToast("Kéo thả vào một Task khác để tạo liên kết phụ thuộc");
-  };
-  const handlePointerUpConnectTarget = (
-    e: React.PointerEvent,
-    targetTaskId: string,
-  ) => {
-    e.stopPropagation();
-    if (connecting && connecting !== targetTaskId) {
-      setTasks((prev) =>
-        prev.map((t) => {
-          if (t.id === targetTaskId) {
-            const deps = t.dependencies || [];
-            if (!deps.includes(connecting)) {
-              showToast(
-                `Đã nối: Task [${t.title}] giờ sẽ phụ thuộc vào Task gốc`,
-              );
-              return { ...t, dependencies: [...deps, connecting] };
-            }
-          }
-          return t;
-        }),
-      );
-    }
-    setConnecting(null);
   };
   const handlePointerMoveGantt = (e: React.PointerEvent) => {
     if (resizing) {

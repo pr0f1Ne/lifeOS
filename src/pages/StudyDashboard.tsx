@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { 
   GraduationCap, Clock, Calendar, CheckCircle, BarChart3, 
-  FileText, Play, Pause, Square, Plus, MoreVertical, 
+  Play, Pause, Square, Plus, MoreVertical,
   AlertTriangle, BrainCircuit, Target, BookOpen, ChevronRight,
   FolderOpen, Bookmark, X, Filter
 } from 'lucide-react';
@@ -126,10 +126,10 @@ export default function StudyDashboard() {
   const [showSemesterModal, setShowSemesterModal] = useState(false);
   const [showCourseModal, setShowCourseModal] = useState(false);
   const [showTaskModal, setShowTaskModal] = useState(false);
-  const [showNoteModal, setShowNoteModal] = useState(false);
+  const [, setShowNoteModal] = useState(false);
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
-  const [editingTask, setEditingTask] = useState<Assignment | null>(null);
+  const [, setEditingTask] = useState<Assignment | null>(null);
   const [activeCourseDropdown, setActiveCourseDropdown] = useState<string | null>(null);
   const [editingCourse, setEditingCourse] = useState<Course | null>(null);
   const [taskFilter, setTaskFilter] = useState({ priority: 'All', status: 'All' });

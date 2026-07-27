@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { 
-  Search, Filter, Plus, Clock, Users, CheckCircle2, 
+  Search, Filter, Plus, Clock, CheckCircle2,
   AlertCircle, Layout, TrendingUp, X, ChevronDown, Calendar, CheckSquare,
   Target,
   Pin,

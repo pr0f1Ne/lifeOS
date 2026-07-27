@@ -1,7 +1,6 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { 
-  Activity, Award, CheckCircle2, Clock, Flame, 
-  Target, TrendingUp, BookOpen, Briefcase, Calendar, ChevronRight 
+  Activity, CheckCircle2, Clock, Flame, Target, ChevronRight
 } from 'lucide-react';
 
 export default function DataDashboard() {
