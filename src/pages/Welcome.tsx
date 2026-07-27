@@ -1,4 +1,3 @@
-import React from 'react';
 import { Briefcase, GraduationCap, Sprout } from 'lucide-react';
 
 interface WelcomeProps {

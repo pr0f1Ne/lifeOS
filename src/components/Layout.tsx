@@ -6,8 +6,6 @@ import {
   Briefcase, 
   Sprout, 
   Bell, 
-  User, 
-  Search, 
   Menu, 
   X,
   Sun,
