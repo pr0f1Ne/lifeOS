@@ -1,10 +1,43 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { 
-  Activity, CheckCircle2, Clock, Flame, Target, ChevronRight
+  Activity, Clock, Flame, Target, X
 } from 'lucide-react';
 
 export default function DataDashboard() {
   const [timeFilter, setTimeFilter] = useState<'Today' | 'This Week' | 'This Month' | 'This Year'>('This Week');
+
+  // Logic xác định thời điểm trong ngày
+  const currentHour = new Date().getHours();
+  let timeOfDay = "buổi tối";
+  if (currentHour >= 4 && currentHour < 10) {
+    timeOfDay = "buổi sáng";
+  } else if (currentHour >= 10 && currentHour < 13) {
+    timeOfDay = "buổi trưa";
+  } else if (currentHour >= 13 && currentHour < 18) {
+    timeOfDay = "buổi chiều";
+  }
+
+  // --- STATE: QUẢN LÝ TASK HÔM NAY ---
+  const [tasks] = useState([
+    { id: 't-1', title: 'Hoàn thành Database CEX', time: '09:00 AM', category: 'Work', completed: true },
+    { id: 't-2', title: 'Ôn tập Mô hình Black-Litterman', time: '02:00 PM', category: 'Study', completed: false },
+    { id: 't-3', title: 'Chạy bộ 3km duy trì thói quen', time: '05:30 PM', category: 'Grow', completed: false },
+    { id: 't-4', title: 'Đọc tài liệu React', time: '08:00 PM', category: 'Study', completed: true },
+    { id: 't-5', title: 'Họp nhóm đồ án', time: '10:00 AM', category: 'Work', completed: false },
+  ]);
+
+  const [isTasksModalOpen, setIsTasksModalOpen] = useState(false);
+
+  // Sắp xếp task: Chưa hoàn thành lên trước, hoàn thành đẩy xuống dưới
+  const sortedTasks = useMemo(() => {
+    return [...tasks].sort((a, b) => {
+      if (a.completed === b.completed) return 0;
+      return a.completed ? 1 : -1; 
+    });
+  }, [tasks]);
+
+  // Lấy 3 task hiển thị ở Card ngoài
+  const top3Tasks = sortedTasks.slice(0, 3);
 
   return (
     <div className="relative min-h-full rounded-2xl overflow-hidden bg-[#FE9EC7]/10 dark:bg-slate-950 text-slate-800 dark:text-white flex flex-col font-sans transition-colors duration-500">
@@ -18,7 +51,9 @@ export default function DataDashboard() {
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
             <h2 className="text-3xl font-black text-slate-900 dark:text-white tracking-tight transition-colors">Life Command Center</h2>
-            <p className="text-slate-500 dark:text-slate-400 text-sm mt-1 transition-colors">Chào buổi sáng, Phương Anh. Dưới đây là tổng quan nhịp sống của bạn hôm nay.</p>
+            <p className="text-slate-500 dark:text-slate-400 text-sm mt-1 transition-colors">
+              Xin chào {timeOfDay}, Phương Anh. Cùng xem tiến độ mục tiêu và hiệu suất học tập, làm việc của bạn nhé!
+            </p>
           </div>
 
           {/* Dashboard Filter (Today, Week, Month, Year) */}
@@ -81,45 +116,61 @@ export default function DataDashboard() {
         </div>
 
         {/* Main Content Sections */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 flex-1">
           
           {/* Cột Trái & Giữa: Analytics & Charts (2 cols) */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className="lg:col-span-2 space-y-6 flex flex-col">
             
-            {/* Line Chart / Area Chart Simulation (Study & Work Flow) */}
+            {/* Stacked Bar Chart (Study, Work, Personal Flow) */}
             <div className="bg-white/80 dark:bg-slate-900/60 backdrop-blur-xl border border-[#FE9EC7]/50 dark:border-slate-800/80 rounded-3xl p-6 shadow-sm dark:shadow-xl transition-colors">
-              <div className="flex justify-between items-center mb-6">
+              <div className="flex justify-between items-start mb-6">
                 <div>
                   <h3 className="text-base font-bold text-slate-800 dark:text-white transition-colors">Hiệu suất tổng thể (Life Progress)</h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 transition-colors">Tương quan giữa Học tập, Công việc và Phát triển cá nhân</p>
                 </div>
-                <span className="text-xs font-bold px-3 py-1 bg-pink-100 dark:bg-blue-500/10 text-pink-600 dark:text-blue-400 border border-pink-200 dark:border-blue-500/20 rounded-xl transition-colors">
-                  Real-time Data
-                </span>
+                <div className="flex flex-col items-end gap-3">
+                  <span className="text-xs font-bold px-3 py-1 bg-pink-100 dark:bg-blue-500/10 text-pink-600 dark:text-blue-400 border border-pink-200 dark:border-blue-500/20 rounded-xl transition-colors">
+                    Real-time Data
+                  </span>
+                  <div className="flex gap-2.5 text-[10px] font-bold text-slate-500 dark:text-slate-400 transition-colors">
+                    <span className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-sm bg-gradient-to-tr from-blue-600 to-purple-400 shadow-sm"></div> Project</span>
+                    <span className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-sm bg-gradient-to-tr from-cyan-400 to-emerald-300 shadow-sm"></div> Study</span>
+                    <span className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-sm bg-gradient-to-tr from-rose-500 to-orange-400 shadow-sm"></div> Personal</span>
+                  </div>
+                </div>
               </div>
 
-              {/* Visual Line Chart Mockup */}
               <div className="h-48 flex items-end justify-between gap-3 pt-6 px-2 border-b border-pink-100 dark:border-slate-800 transition-colors">
-                {[45, 60, 55, 75, 85, 70, 92].map((val, idx) => (
-                  <div key={idx} className="flex-1 flex flex-col items-center gap-2 group relative">
-                    <div className="w-full bg-pink-50 dark:bg-slate-800/60 rounded-t-xl h-full relative flex items-end transition-colors">
-                      <div 
-                        className="w-full bg-gradient-to-t from-[#FE9EC7] to-pink-400 dark:from-blue-600 dark:to-indigo-500 rounded-t-xl transition-all duration-700 group-hover:brightness-110"
-                        style={{ height: `${val}%` }}
-                      ></div>
+                {[
+                  { day: 'Thứ 2', project: 20, study: 15, personal: 10 },
+                  { day: 'Thứ 3', project: 25, study: 20, personal: 15 },
+                  { day: 'Thứ 4', project: 15, study: 30, personal: 10 },
+                  { day: 'Thứ 5', project: 35, study: 25, personal: 15 },
+                  { day: 'Thứ 6', project: 40, study: 20, personal: 25 },
+                  { day: 'Thứ 7', project: 15, study: 10, personal: 45 },
+                  { day: 'CN', project: 10, study: 15, personal: 67 },
+                ].map((data, idx) => {
+                  const total = data.project + data.study + data.personal;
+                  return (
+                    <div key={idx} className="flex-1 flex flex-col items-center gap-2 group relative h-full justify-end">
+                      <div className="absolute -top-8 opacity-0 group-hover:opacity-100 bg-slate-800 dark:bg-white text-white dark:text-slate-800 text-[10px] font-bold py-1 px-2 rounded-lg pointer-events-none transition-all z-20 whitespace-nowrap shadow-xl">
+                        Tổng: {total}%
+                      </div>
+                      <div className="w-full h-full flex flex-col justify-end bg-pink-50 dark:bg-slate-800/60 rounded-t-xl relative overflow-hidden transition-colors">
+                        <div className="w-full bg-gradient-to-t from-rose-500 to-orange-400 transition-all duration-500 group-hover:brightness-110" style={{ height: `${data.personal}%` }} title={`Personal: ${data.personal}%`}></div>
+                        <div className="w-full bg-gradient-to-t from-cyan-400 to-emerald-300 transition-all duration-500 group-hover:brightness-110" style={{ height: `${data.study}%` }} title={`Study: ${data.study}%`}></div>
+                        <div className="w-full bg-gradient-to-t from-blue-600 to-purple-400 rounded-t-sm transition-all duration-500 group-hover:brightness-110" style={{ height: `${data.project}%` }} title={`Project: ${data.project}%`}></div>
+                      </div>
+                      <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 transition-colors">
+                        {data.day}
+                      </span>
                     </div>
-                    <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 transition-colors">
-                      {['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'CN'][idx]}
-                    </span>
-                  </div>
-                ))}
+                )})}
               </div>
             </div>
 
-            {/* Habit Heatmap & Task Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              
-              {/* Habit Heatmap Card */}
+            {/* Habit Heatmap & Project Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 flex-1">
               <div className="bg-white/80 dark:bg-slate-900/60 backdrop-blur-xl border border-[#FE9EC7]/50 dark:border-slate-800/80 rounded-3xl p-6 shadow-sm dark:shadow-xl transition-colors">
                 <h3 className="text-sm font-bold text-slate-800 dark:text-white mb-4 flex items-center gap-2 transition-colors">
                   <Flame size={16} className="text-rose-500" /> Habit Heatmap (Mức độ duy trì)
@@ -143,20 +194,8 @@ export default function DataDashboard() {
                     );
                   })}
                 </div>
-                <div className="flex justify-between items-center text-[10px] text-slate-500 dark:text-slate-400 mt-3 font-medium transition-colors">
-                  <span>Ít hoạt động</span>
-                  <div className="flex gap-1.5 items-center">
-                    <span className="w-2.5 h-2.5 rounded bg-slate-100 dark:bg-slate-800"></span>
-                    <span className="w-2.5 h-2.5 rounded bg-pink-200 dark:bg-emerald-950"></span>
-                    <span className="w-2.5 h-2.5 rounded bg-pink-300 dark:bg-emerald-800"></span>
-                    <span className="w-2.5 h-2.5 rounded bg-pink-400 dark:bg-emerald-600"></span>
-                    <span className="w-2.5 h-2.5 rounded bg-pink-500 dark:bg-emerald-400"></span>
-                  </div>
-                  <span>Cực kỳ năng suất</span>
-                </div>
               </div>
 
-              {/* Circular Progress & Project Distribution */}
               <div className="bg-white/80 dark:bg-slate-900/60 backdrop-blur-xl border border-[#FE9EC7]/50 dark:border-slate-800/80 rounded-3xl p-6 shadow-sm dark:shadow-xl flex flex-col justify-between transition-colors">
                 <div>
                   <h3 className="text-sm font-bold text-slate-800 dark:text-white mb-4 transition-colors">Phân bổ nguồn lực & Dự án</h3>
@@ -166,57 +205,94 @@ export default function DataDashboard() {
                     <ProgressBarItem label="Academic Growth (GPA)" percent={92} color="bg-emerald-400 dark:bg-emerald-500" />
                   </div>
                 </div>
-                <div className="pt-4 border-t border-pink-100 dark:border-slate-800/60 flex justify-between text-xs text-slate-500 dark:text-slate-400 font-medium transition-colors">
-                  <span>Trạng thái hệ thống</span>
-                  <span className="text-emerald-500 dark:text-emerald-400 font-bold flex items-center gap-1 transition-colors">● Đồng bộ hoàn tất</span>
-                </div>
               </div>
-
             </div>
 
           </div>
 
-          {/* Cột Phải: Today's Schedule & Habits */}
-          <div className="space-y-6">
-            
-            {/* Today's Tasks & Schedule */}
-            <div className="bg-white/80 dark:bg-slate-900/60 backdrop-blur-xl border border-[#FE9EC7]/50 dark:border-slate-800/80 rounded-3xl p-6 shadow-sm dark:shadow-xl transition-colors">
+          {/* Cột Phải: Today's Schedule (Tự động scale) */}
+          <div className="flex flex-col h-full">
+            <div className="bg-white/80 dark:bg-slate-900/60 backdrop-blur-xl border border-[#FE9EC7]/50 dark:border-slate-800/80 rounded-3xl p-6 shadow-sm dark:shadow-xl transition-colors flex-1 flex flex-col">
               <div className="flex justify-between items-center mb-5">
                 <h3 className="text-sm font-bold text-slate-800 dark:text-white transition-colors">Lịch trình & Tác vụ hôm nay</h3>
-                <span className="text-xs font-bold text-pink-500 dark:text-blue-400 cursor-pointer hover:underline transition-colors">Chi tiết</span>
+                <button 
+                  onClick={() => setIsTasksModalOpen(true)}
+                  className="text-xs font-bold text-pink-500 dark:text-blue-400 cursor-pointer hover:underline transition-colors bg-pink-50 dark:bg-blue-900/20 px-3 py-1.5 rounded-lg"
+                >
+                  Chi tiết
+                </button>
               </div>
 
-              <div className="space-y-3">
-                <TaskItem title="Hoàn thành Database CEX" time="09:00 AM" category="Work" completed={true} />
-                <TaskItem title="Ôn tập Mô hình Black-Litterman" time="02:00 PM" category="Study" completed={false} />
-                <TaskItem title="Chạy bộ 3km duy trì thói quen" time="05:30 PM" category="Grow" completed={false} />
-              </div>
-            </div>
-
-            {/* Quick Life Flow Link Card */}
-            <div className="bg-gradient-to-br from-pink-100 via-rose-50 to-pink-100 dark:from-blue-900/40 dark:via-indigo-900/30 dark:to-purple-900/40 border border-pink-200 dark:border-blue-500/20 rounded-3xl p-6 shadow-sm dark:shadow-xl relative overflow-hidden transition-colors">
-              <div className="relative z-10">
-                <h3 className="text-base font-bold text-slate-800 dark:text-white mb-2 transition-colors">LifeOS Data Pipeline</h3>
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed mb-4 transition-colors">
-                  Dữ liệu từ Học tập, Dự án và Thói quen đang tự động hội tụ về trung tâm điều hành để tối ưu hiệu suất của bạn.
-                </p>
-                <div className="flex items-center gap-2 text-xs font-bold text-pink-600 dark:text-blue-400 transition-colors">
-                  <span>Khám phá phân hệ chuyên sâu</span>
-                  <ChevronRight size={14} />
-                </div>
+              <div className="space-y-3 flex-1 flex flex-col">
+                {top3Tasks.length > 0 ? (
+                   top3Tasks.map(task => (
+                      <TaskItem key={task.id} title={task.title} time={task.time} category={task.category} completed={task.completed} />
+                   ))
+                ) : (
+                   <div className="h-full flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 flex-1">
+                     <Target size={32} className="mb-2 opacity-50" />
+                     <p className="text-sm font-medium">Tuyệt vời! Bạn đã hoàn thành mọi việc.</p>
+                   </div>
+                )}
               </div>
             </div>
-
           </div>
 
         </div>
 
       </div>
+
+      {/* ========================================= */}
+      {/* MODAL POPUP: CHI TIẾT TODAY SCHEDULE */}
+      {/* ========================================= */}
+      {isTasksModalOpen && (
+        <div className="fixed inset-0 bg-slate-950/40 dark:bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in transition-colors">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl w-full max-w-2xl max-h-[85vh] overflow-hidden flex flex-col border border-pink-100 dark:border-slate-700 transition-colors">
+            
+            <div className="p-6 border-b border-pink-50 dark:border-slate-800 flex justify-between items-center bg-white dark:bg-slate-900 z-10">
+              <h2 className="text-xl font-black text-slate-800 dark:text-white">Today's Schedule</h2>
+              <button onClick={() => setIsTasksModalOpen(false)} className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors">
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="p-6 overflow-y-auto custom-scrollbar flex-1 space-y-8">
+               {/* Danh sách phân chia theo Module */}
+               <div className="space-y-6">
+                  {(['Work', 'Study', 'Grow'] as const).map(category => {
+                     const moduleTasks = sortedTasks.filter(t => t.category === category);
+                     if (moduleTasks.length === 0) return null;
+                     
+                     let bgHeader = "bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-400";
+                     if(category === 'Study') bgHeader = "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400";
+                     if(category === 'Grow') bgHeader = "bg-pink-100 text-pink-700 dark:bg-pink-500/20 dark:text-pink-400";
+
+                     return (
+                        <div key={category}>
+                           <div className="flex items-center gap-2 mb-3">
+                              <span className={`px-2 py-1 rounded-md text-[10px] font-black uppercase tracking-wider ${bgHeader}`}>
+                                 Module: {category === 'Grow' ? 'Personal Growth' : category}
+                              </span>
+                              <div className="h-px flex-1 bg-slate-100 dark:bg-slate-800"></div>
+                           </div>
+                           <div className="space-y-2">
+                              {moduleTasks.map(task => (
+                                 <TaskItem key={task.id} title={task.title} time={task.time} category={task.category} completed={task.completed} />
+                              ))}
+                           </div>
+                        </div>
+                     )
+                  })}
+               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
 
-// Sub-components nội bộ cho Dashboard gọn gàng
 function KPICard({ title, value, change, isPositive, icon, gradient }: any) {
   return (
     <div className={`bg-white/80 dark:bg-slate-900/60 backdrop-blur-xl border rounded-3xl p-5 shadow-sm dark:shadow-xl transition-all hover:shadow-md dark:hover:border-slate-700 relative overflow-hidden dark:bg-gradient-to-br ${gradient}`}>
@@ -250,13 +326,14 @@ function ProgressBarItem({ label, percent, color }: any) {
 
 function TaskItem({ title, time, category, completed }: any) {
   return (
-    <div className="flex items-center gap-3 p-3.5 bg-white dark:bg-slate-800/40 border border-pink-100 dark:border-slate-800 rounded-2xl hover:border-pink-200 dark:hover:border-slate-700 transition-all shadow-sm dark:shadow-none">
-      <div className={`w-5 h-5 rounded-lg border flex items-center justify-center cursor-pointer transition-colors ${completed ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-200 bg-slate-50 dark:border-slate-600 dark:bg-slate-800'}`}>
-        {completed && <CheckCircle2 size={14} />}
-      </div>
+    <div className="flex items-center gap-3 p-3.5 bg-white dark:bg-slate-800/40 border border-pink-100 dark:border-slate-800 rounded-2xl transition-all shadow-sm dark:shadow-none">
       <div className="flex-1 overflow-hidden">
-        <p className={`text-xs font-bold truncate transition-colors ${completed ? 'text-slate-400 dark:text-slate-500 line-through' : 'text-slate-800 dark:text-slate-200'}`}>{title}</p>
-        <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium transition-colors">{time} • <strong className="text-pink-500 dark:text-blue-400 transition-colors">{category}</strong></span>
+        <p className={`text-sm font-bold truncate transition-colors ${completed ? 'text-slate-400 dark:text-slate-500 line-through opacity-60' : 'text-slate-800 dark:text-slate-200'}`}>
+           {title}
+        </p>
+        <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium transition-colors">
+           {time} • <strong className="text-pink-500 dark:text-blue-400 transition-colors">{category}</strong>
+        </span>
       </div>
     </div>
   );

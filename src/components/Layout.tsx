@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import GlobalSearch from './GlobalSearch';
 import { 
   LayoutDashboard, 
@@ -10,7 +10,9 @@ import {
   X,
   Sun,
   Moon,
-  Camera
+  Camera,
+  LogOut,
+  Github
 } from 'lucide-react';
 
 interface LayoutProps {
@@ -20,9 +22,16 @@ interface LayoutProps {
 }
 
 export default function Layout({ children, activeMenu, onMenuClick }: LayoutProps) {
+  // --- STATE: Xác thực người dùng ---
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isLoginMode, setIsLoginMode] = useState(true);
+
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+
+  const notifRef = useRef<HTMLDivElement>(null);
+  const profileRef = useRef<HTMLDivElement>(null);
 
   // --- STATE: THEME (Mặc định là dark) ---
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
@@ -38,7 +47,7 @@ export default function Layout({ children, activeMenu, onMenuClick }: LayoutProp
   const [userProfile, setUserProfile] = useState({
     name: 'Phương Anh',
     email: 'phuonganh@lifeos.com',
-    avatar: '' // Trống mặc định sẽ hiển thị chữ cái đầu
+    avatar: '' 
   });
 
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
@@ -58,12 +67,10 @@ export default function Layout({ children, activeMenu, onMenuClick }: LayoutProp
     { id: 'personal', label: 'Grow', icon: <Sprout size={20} /> },
   ];
 
-  // --- LOGIC: Thay đổi Theme ---
   const toggleTheme = () => {
     setTheme(prev => prev === 'dark' ? 'light' : 'dark');
   };
 
-  // --- LOGIC: Upload Avatar (Chuyển ảnh thành URL để hiển thị tạm thời) ---
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -75,17 +82,119 @@ export default function Layout({ children, activeMenu, onMenuClick }: LayoutProp
     }
   };
 
-  // --- LOGIC: Lưu Profile ---
   const handleSaveProfile = () => {
     setUserProfile(editForm);
     setIsEditProfileOpen(false);
   };
 
-  // Lấy chữ cái đầu làm Avatar dự phòng
   const getInitials = (name: string) => {
     return name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
   };
 
+  // --- LOGIC: Click ra ngoài để đóng dropdown ---
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (notifRef.current && !notifRef.current.contains(event.target as Node)) {
+        setIsNotifOpen(false);
+      }
+      if (profileRef.current && !profileRef.current.contains(event.target as Node)) {
+        setIsProfileOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  // ==========================================
+  // GIAO DIỆN AUTHENTICATION (GIỐNG GITHUB)
+  // ==========================================
+  if (!isAuthenticated) {
+    return (
+      <div className="flex min-h-screen bg-[#0d1117] text-slate-300 font-sans selection:bg-blue-500/30 selection:text-white">
+        
+        {/* Left Side: Graphic / Intro */}
+        <div className="hidden lg:flex w-[55%] relative overflow-hidden bg-[#010409] items-center justify-center border-r border-slate-800">
+           {/* Background Glows */}
+           <div className="absolute top-[-10%] left-[-10%] w-[500px] h-[500px] bg-blue-600/20 rounded-full blur-[100px] pointer-events-none"></div>
+           <div className="absolute bottom-[-10%] right-[-10%] w-[500px] h-[500px] bg-indigo-600/20 rounded-full blur-[100px] pointer-events-none"></div>
+           <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1451187580459-43490279c0fa?q=80&w=2000&auto=format&fit=crop')] bg-cover bg-center opacity-10 mix-blend-screen"></div>
+           
+           <div className="relative z-10 p-16 max-w-2xl">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-800/50 border border-slate-700/50 text-slate-300 text-xs font-bold uppercase tracking-wider mb-6">
+                <Sprout size={14} className="text-emerald-400" /> LifeOS Beta 1.0
+              </div>
+              <h1 className="text-5xl lg:text-6xl font-black text-white mb-6 leading-tight tracking-tight">
+                Nơi mọi dữ liệu <br /> hội tụ thành <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-indigo-400">Hành Động.</span>
+              </h1>
+              <p className="text-lg text-slate-400 leading-relaxed mb-8">
+                LifeOS là trung tâm điều hành cuộc sống cá nhân, kết nối mượt mà giữa tiến độ dự án, mục tiêu học tập và lộ trình phát triển bản thân.
+              </p>
+           </div>
+        </div>
+
+        {/* Right Side: Form */}
+        <div className="w-full lg:w-[45%] flex flex-col items-center justify-center p-8 bg-[#0d1117] relative">
+           <div className="w-full max-w-[400px]">
+              
+              <div className="text-center mb-8">
+                 <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center mx-auto mb-6 shadow-xl shadow-white/10">
+                   <Github size={28} className="text-black" />
+                 </div>
+                 <h2 className="text-2xl font-bold text-white tracking-tight">
+                   {isLoginMode ? 'Đăng nhập vào LifeOS' : 'Bắt đầu hành trình mới'}
+                 </h2>
+              </div>
+
+              <div className="bg-[#161b22] border border-slate-700/60 p-6 rounded-2xl shadow-xl">
+                 <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); setIsAuthenticated(true); }}>
+                    <div>
+                      <label className="block text-sm font-semibold text-slate-300 mb-2">Địa chỉ Email</label>
+                      <input 
+                         type="email" 
+                         required
+                         className="w-full bg-[#0d1117] border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
+                      />
+                    </div>
+                    
+                    <div className="relative">
+                      <div className="flex justify-between items-center mb-2">
+                        <label className="block text-sm font-semibold text-slate-300">Mật khẩu</label>
+                        {isLoginMode && <a href="#" className="text-xs text-blue-400 hover:text-blue-300 transition-colors">Quên mật khẩu?</a>}
+                      </div>
+                      <input 
+                         type="password" 
+                         required
+                         className="w-full bg-[#0d1117] border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
+                      />
+                    </div>
+
+                    <button 
+                       type="submit" 
+                       className="w-full bg-[#238636] hover:bg-[#2ea043] text-white font-bold py-2.5 px-4 rounded-lg transition-colors border border-white/10 shadow-sm mt-2"
+                    >
+                       {isLoginMode ? 'Sign in' : 'Sign up'}
+                    </button>
+                 </form>
+              </div>
+
+              <div className="mt-6 border border-slate-700/60 p-4 rounded-xl text-center text-sm text-slate-400 bg-[#161b22]/50">
+                 {isLoginMode ? 'Mới biết đến LifeOS? ' : 'Đã có tài khoản? '}
+                 <button onClick={() => setIsLoginMode(!isLoginMode)} className="text-blue-400 hover:text-blue-300 font-semibold transition-colors">
+                    {isLoginMode ? 'Tạo tài khoản.' : 'Đăng nhập ngay.'}
+                 </button>
+              </div>
+
+           </div>
+        </div>
+
+      </div>
+    );
+  }
+
+  // ==========================================
+  // GIAO DIỆN CHÍNH CỦA ỨNG DỤNG (KHI ĐÃ LOGIN)
+  // ==========================================
   return (
     <div className={`min-h-screen relative overflow-hidden flex font-sans transition-colors duration-500 ease-in-out ${
       theme === 'dark' 
@@ -155,13 +264,13 @@ export default function Layout({ children, activeMenu, onMenuClick }: LayoutProp
           theme === 'dark' ? 'bg-slate-900/40 border-slate-800/60' : 'bg-white/40 border-blue-100/60'
         }`}>
           <div className="flex-1 max-w-2xl mx-8 flex justify-center">
-         <GlobalSearch />
-      </div>
+            <GlobalSearch />
+          </div>
 
           <div className="flex items-center gap-4">
             
             {/* SMART REMINDER DROPDOWN */}
-            <div className="relative">
+            <div className="relative" ref={notifRef}>
               <button 
                 onClick={() => { setIsNotifOpen(!isNotifOpen); setIsProfileOpen(false); }}
                 className={`p-2.5 rounded-xl border transition-colors relative ${
@@ -206,7 +315,7 @@ export default function Layout({ children, activeMenu, onMenuClick }: LayoutProp
             </div>
 
             {/* PROFILE DROPDOWN */}
-            <div className="relative">
+            <div className="relative" ref={profileRef}>
               <div 
                 onClick={() => { setIsProfileOpen(!isProfileOpen); setIsNotifOpen(false); }}
                 className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-500 to-indigo-600 border border-transparent flex items-center justify-center font-bold text-white text-sm shadow-md cursor-pointer hover:shadow-lg hover:scale-105 transition-all overflow-hidden"
@@ -239,16 +348,16 @@ export default function Layout({ children, activeMenu, onMenuClick }: LayoutProp
                     <div className="px-3 py-2 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tài khoản</div>
                     <button 
                       onClick={() => { setIsEditProfileOpen(true); setIsProfileOpen(false); setEditForm(userProfile); }}
-                      className={`w-full text-left px-4 py-2.5 text-sm font-medium rounded-lg transition-colors ${
+                      className={`w-full flex items-center gap-2 text-left px-4 py-2.5 text-sm font-medium rounded-lg transition-colors ${
                         theme === 'dark' ? 'text-slate-300 hover:bg-slate-800 hover:text-white' : 'text-slate-600 hover:bg-blue-50 hover:text-blue-700'
                       }`}
                     >
-                      Edit Profile
+                      Cài đặt thông tin
                     </button>
                     
-                    <div className="px-3 py-2 mt-1 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Cài đặt chung</div>
+                    <div className="px-3 py-2 mt-1 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Hệ thống</div>
                     
-                    {/* NÚT ĐỔI THEME GIAO DIỆN (Switch UI) */}
+                    {/* NÚT ĐỔI THEME GIAO DIỆN */}
                     <button 
                       onClick={toggleTheme}
                       className={`w-full flex justify-between items-center px-4 py-2.5 text-sm font-medium rounded-lg transition-colors ${
@@ -257,19 +366,23 @@ export default function Layout({ children, activeMenu, onMenuClick }: LayoutProp
                     >
                       <div className="flex items-center gap-2">
                         {theme === 'dark' ? <Moon size={16} className="text-blue-400" /> : <Sun size={16} className="text-amber-500" />}
-                        <span>Theme</span>
+                        <span>Chế độ hiển thị</span>
                       </div>
                       <div className={`w-10 h-5 rounded-full relative transition-colors ${theme === 'dark' ? 'bg-blue-600' : 'bg-slate-300'}`}>
                         <div className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-transform ${theme === 'dark' ? 'left-5' : 'left-1'}`}></div>
                       </div>
                     </button>
 
-                    <button className={`w-full text-left px-4 py-2.5 text-sm font-medium rounded-lg transition-colors ${theme === 'dark' ? 'text-slate-300 hover:bg-slate-800' : 'text-slate-600 hover:bg-blue-50'}`}>
-                      Notification Settings
+                    <div className="h-px bg-slate-200 dark:bg-slate-800 my-2 mx-2"></div>
+
+                    {/* NÚT ĐĂNG XUẤT */}
+                    <button 
+                      onClick={() => { setIsProfileOpen(false); setIsAuthenticated(false); }}
+                      className={`w-full flex items-center gap-2 px-4 py-2.5 text-sm font-bold rounded-lg transition-colors text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10`}
+                    >
+                      <LogOut size={16} /> Đăng xuất
                     </button>
-                    <button className={`w-full text-left px-4 py-2.5 text-sm font-medium rounded-lg transition-colors ${theme === 'dark' ? 'text-slate-300 hover:bg-slate-800' : 'text-slate-600 hover:bg-blue-50'}`}>
-                      Reminder Settings
-                    </button>
+
                   </div>
                 </div>
               )}
@@ -300,8 +413,6 @@ export default function Layout({ children, activeMenu, onMenuClick }: LayoutProp
             </div>
 
             <div className="p-6 space-y-6">
-              
-              {/* Upload Avatar */}
               <div className="flex flex-col items-center gap-3">
                 <div className="relative group">
                   <div className="w-24 h-24 rounded-full bg-gradient-to-tr from-blue-500 to-indigo-600 border-4 border-white/10 flex items-center justify-center font-bold text-white text-3xl shadow-xl overflow-hidden">
@@ -311,7 +422,6 @@ export default function Layout({ children, activeMenu, onMenuClick }: LayoutProp
                        getInitials(editForm.name)
                      )}
                   </div>
-                  {/* Nút Upload overlay */}
                   <label htmlFor="avatar-upload" className="absolute inset-0 rounded-full bg-black/50 opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center cursor-pointer transition-opacity">
                     <Camera size={20} className="text-white mb-1" />
                     <span className="text-[10px] font-bold text-white uppercase">Sửa</span>
@@ -321,7 +431,6 @@ export default function Layout({ children, activeMenu, onMenuClick }: LayoutProp
                 <p className={`text-xs font-medium ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>Nhấn vào ảnh để đổi Avatar</p>
               </div>
 
-              {/* Edit Name & Email */}
               <div className="space-y-4">
                 <div>
                   <label className={`block text-xs font-bold mb-2 ${theme === 'dark' ? 'text-slate-400' : 'text-slate-600'}`}>Tên hiển thị</label>
@@ -352,7 +461,6 @@ export default function Layout({ children, activeMenu, onMenuClick }: LayoutProp
               </div>
             </div>
 
-            {/* Footer Buttons */}
             <div className={`flex justify-end gap-3 p-5 border-t ${theme === 'dark' ? 'border-slate-800 bg-slate-900' : 'border-blue-50 bg-slate-50'}`}>
               <button 
                 onClick={() => setIsEditProfileOpen(false)} 
