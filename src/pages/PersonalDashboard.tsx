@@ -1,416 +1,741 @@
-import { useState, useMemo } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
-  Target, Sprout, TrendingUp, AlertCircle, Plus, 
-  CheckCircle2, Circle, X, BrainCircuit,
-  Briefcase, GraduationCap, Link2, Trash2
+  Sprout, Droplets, Sun, ShoppingBag, 
+  Coins, TrendingDown, TrendingUp, AlertTriangle,
+  RefreshCw, CheckCircle2, Lock, TreeDeciduous, 
+  Gamepad2, Timer, Play, Volume2, VolumeX, Sparkles, Activity, Flame
 } from 'lucide-react';
 
-type Skill = { id: string; name: string; currentLevel: number; targetLevel: number; };
-type PlanStep = { id: string; title: string; isCompleted: boolean; order: number; };
-type ConnectedData = { id: string; source: 'student' | 'project' | 'habit' | 'other'; title: string; };
-
-interface GrowthGoal {
-  id: string; title: string; area: string; priority: 'Low' | 'Medium' | 'High';
-  targetDate: string; status: 'Active' | 'Completed' | 'Archived';
-  skills: Skill[]; planSteps: PlanStep[]; connectedData: ConnectedData[];
+// ==========================================
+// ĐỊNH NGHĨA TYPES & INTERFACES
+// ==========================================
+interface ShopItem {
+  id: string;
+  name: string;
+  price: number;
+  icon: string;
+  unlocked: boolean;
+  equipped: boolean;
+  type: string;
 }
 
-type NewGoalForm = Pick<GrowthGoal, 'title' | 'area' | 'priority' | 'targetDate'>;
-
-function usePersonalGrowth() {
-  const [goals, setGoals] = useState<GrowthGoal[]>([
-    {
-      id: 'g-1', title: 'Trở thành Data Analyst', area: 'Career', priority: 'High', targetDate: '2026-12-30', status: 'Active',
-      skills: [
-        { id: 's-1', name: 'SQL Cơ bản & Nâng cao', currentLevel: 40, targetLevel: 90 },
-        { id: 's-2', name: 'Python (Pandas, NumPy)', currentLevel: 60, targetLevel: 85 },
-      ],
-      planSteps: [
-        { id: 'p-1', title: 'Hoàn thành khóa SQL Bootcamp', isCompleted: true, order: 1 },
-        { id: 'p-2', title: 'Giải 50 bài tập LeetCode Database', isCompleted: false, order: 2 },
-      ],
-      connectedData: [
-        { id: 'c-1', source: 'student', title: 'Môn học: Cơ sở dữ liệu (GPA: 3.8)' },
-        { id: 'c-2', source: 'project', title: 'Dự án: SmartRoute Optimizer' }
-      ]
-    },
-    {
-      id: 'g-2', title: 'Cải thiện Kỹ năng Thuyết trình', area: 'Soft Skills', priority: 'Medium', targetDate: '2026-05-15', status: 'Active',
-      skills: [{ id: 's-3', name: 'Public Speaking', currentLevel: 30, targetLevel: 75 }],
-      planSteps: [{ id: 'p-3', title: 'Thuyết trình đồ án giữa kỳ', isCompleted: false, order: 1 }],
-      connectedData: []
-    }
-  ]);
-
-  const calculateGoalProgress = (goal: GrowthGoal) => {
-    if (goal.skills.length === 0 && goal.planSteps.length === 0) return 0;
-    let skillProgress = 0;
-    if (goal.skills.length > 0) {
-      const totalCurrent = goal.skills.reduce((acc, s) => acc + s.currentLevel, 0);
-      const totalTarget = goal.skills.reduce((acc, s) => acc + s.targetLevel, 0);
-      skillProgress = totalTarget > 0 ? (totalCurrent / totalTarget) * 100 : 0;
-    }
-    let planProgress = 0;
-    if (goal.planSteps.length > 0) {
-      const completed = goal.planSteps.filter(p => p.isCompleted).length;
-      planProgress = (completed / goal.planSteps.length) * 100;
-    }
-    if (goal.skills.length > 0 && goal.planSteps.length > 0) {
-      return Math.round((skillProgress * 0.6) + (planProgress * 0.4));
-    }
-    return Math.round(skillProgress || planProgress);
-  };
-
-  const insights = useMemo(() => {
-    const activeGoals = goals.filter(g => g.status === 'Active');
-    if (activeGoals.length === 0) return { type: 'empty', message: 'Tạo mục tiêu mới để nhận đề xuất thực tế.' };
-    
-    let biggestGap = 0; let targetSkill: Skill | null = null; let relatedGoal: GrowthGoal | null = null;
-    for (const goal of activeGoals) {
-      for (const skill of goal.skills) {
-        const gap = skill.targetLevel - skill.currentLevel;
-        if (gap > biggestGap) { biggestGap = gap; targetSkill = skill; relatedGoal = goal; }
-      }
-    }
-
-    if (targetSkill && relatedGoal) {
-      return {
-        type: 'actionable', title: `Tập trung vào: ${targetSkill.name}`,
-        reason: `Kỹ năng này đang thiếu hụt lớn nhất (${biggestGap}%) để phục vụ mục tiêu ưu tiên cao "${relatedGoal.title}".`,
-        action: 'Cập nhật kỹ năng'
-      };
-    }
-    return { type: 'on_track', message: 'Bạn đang duy trì tiến độ rất tốt!' };
-  }, [goals]);
-
-  const lifeGarden = useMemo(() => {
-    return goals.map(goal => {
-      const prog = calculateGoalProgress(goal);
-      let stage = '🌱 Hạt giống'; let color = 'text-emerald-500 dark:text-emerald-400';
-      if (prog > 30) { stage = '🌿 Mầm non'; color = 'text-teal-500 dark:text-teal-400'; }
-      if (prog > 70) { stage = '🌳 Cây trưởng thành'; color = 'text-green-600 dark:text-green-400'; }
-      if (prog === 100) { stage = '🍎 Cây ra quả'; color = 'text-amber-500 dark:text-amber-400'; }
-      return { id: goal.id, title: goal.title, stage, color, progress: prog };
-    });
-  }, [goals]);
-
-  // Core Actions
-  const addGoal = (goal: Omit<GrowthGoal, 'id' | 'skills' | 'planSteps' | 'connectedData' | 'status'>) => {
-    const newGoal: GrowthGoal = { ...goal, id: `g-${Date.now()}`, status: 'Active', skills: [], planSteps: [], connectedData: [] };
-    setGoals([...goals, newGoal]);
-  };
-  const updateGoal = (updatedGoal: GrowthGoal) => setGoals(goals.map(g => g.id === updatedGoal.id ? updatedGoal : g));
-  const deleteGoal = (goalId: string) => setGoals(goals.filter(g => g.id !== goalId));
-  const togglePlanStep = (goalId: string, stepId: string) => {
-    setGoals(goals.map(g => g.id !== goalId ? g : { ...g, planSteps: g.planSteps.map(s => s.id === stepId ? { ...s, isCompleted: !s.isCompleted } : s) }));
-  };
-  const updateSkillLevel = (goalId: string, skillId: string, newLevel: number) => {
-    setGoals(goals.map(g => g.id !== goalId ? g : { ...g, skills: g.skills.map(s => s.id === skillId ? { ...s, currentLevel: newLevel } : s) }));
-  };
-  const addSkill = (goalId: string, name: string, targetLevel: number) => {
-    setGoals(goals.map(g => g.id !== goalId ? g : { ...g, skills: [...g.skills, { id: `s-${Date.now()}`, name, currentLevel: 0, targetLevel }] }));
-  };
-  const addPlanStep = (goalId: string, title: string) => {
-    setGoals(goals.map(g => g.id !== goalId ? g : { ...g, planSteps: [...g.planSteps, { id: `p-${Date.now()}`, title, isCompleted: false, order: g.planSteps.length + 1 }] }));
-  };
-
-  return { goals, insights, lifeGarden, calculateGoalProgress, addGoal, updateGoal, deleteGoal, togglePlanStep, updateSkillLevel, addSkill, addPlanStep };
+interface Seed {
+  id: string;
+  name: string;
+  fruitIcon: string;
+  desc: string;
 }
+
+interface Stage {
+  level: number;
+  name: string;
+  visual: string;
+  minXP: number;
+}
+
+interface HistoryLog {
+  id: number;
+  action: string;
+  type: string;
+  xp: string;
+  time: string;
+}
+
+// ==========================================
+// 1. DATA CÂY TRỒNG & CỬA HÀNG
+// ==========================================
+const SEEDS: Seed[] = [
+  { id: 'apple', name: 'Táo Đỏ', fruitIcon: '🍎', desc: 'Ngọt ngào như những task xong sớm.' },
+  { id: 'orange', name: 'Cam Vàng', fruitIcon: '🍊', desc: 'Tràn đầy năng lượng cho ngày dài.' },
+  { id: 'tomato', name: 'Cà Chua', fruitIcon: '🍅', desc: 'Sức mạnh của Pomodoro đích thực!' },
+  { id: 'sakura', name: 'Hoa Anh Đào', fruitIcon: '🌸', desc: 'Đẹp rực rỡ nhưng cần chăm bẵm kỹ.' },
+];
+
+const STAGES: Stage[] = [
+  { level: 1, name: 'Hạt giống', visual: '🌰', minXP: 0 },
+  { level: 2, name: 'Lên mầm', visual: '🌱', minXP: 20 },
+  { level: 3, name: 'Cây nhỏ', visual: '🪴', minXP: 40 },
+  { level: 4, name: 'Cây lớn', visual: '🌳', minXP: 70 },
+  { level: 5, name: 'Thu hoạch', visual: 'FRUIT', minXP: 100 }, 
+];
+
+const INITIAL_SHOP_ITEMS: ShopItem[] = [
+  { id: 'theme-default', name: 'Mặc định', price: 0, icon: '🌙', unlocked: true, equipped: true, type: 'theme' },
+  { id: 'theme-pink', name: 'Sakura Theme', price: 150, icon: '🌸', unlocked: false, equipped: false, type: 'theme' },
+  { id: 'medal-streak', name: 'Huy Chương Kiên Trì', price: 5000, icon: '🏅', unlocked: false, equipped: false, type: 'item' },
+  { id: 'bg-rain', name: 'Hiệu ứng Mưa rơi', price: 2000, icon: '🌧️', unlocked: false, equipped: false, type: 'theme' },
+];
 
 export default function PersonalDashboard() {
-  const { goals, insights, lifeGarden, calculateGoalProgress, addGoal, updateGoal, deleteGoal, togglePlanStep, updateSkillLevel, addSkill, addPlanStep } = usePersonalGrowth();
-  const [selectedGoal, setSelectedGoal] = useState<GrowthGoal | null>(null);
-  
-  // UI States
-  const [isGoalFormOpen, setIsGoalFormOpen] = useState(false);
-  const [newGoalForm, setNewGoalForm] = useState<NewGoalForm>({ title: '', area: 'Career', priority: 'Medium', targetDate: '' });
-  const [newSkill, setNewSkill] = useState({ name: '', target: 100 });
-  const [newPlan, setNewPlan] = useState('');
+  const [activeTab, setActiveTab] = useState<'garden' | 'shop' | 'game'>('garden');
+  const [selectedSeed, setSelectedSeed] = useState<Seed>(SEEDS[2]); 
+  const [growthXP, setGrowthXP] = useState<number>(45); 
+  const [playsLeft, setPlaysLeft] = useState<number>(5);
+  // ==========================================
+  // KHÔI PHỤC DATA TỪ LOCAL STORAGE
+  // ==========================================
+  const [coins, setCoins] = useState<number>(() => {
+    const savedCoins = localStorage.getItem('lifeos_coins');
+    return savedCoins !== null ? parseInt(savedCoins, 10) : 350;
+  });
 
-  const handleCreateGoal = () => {
-    if (!newGoalForm.title.trim()) return;
-    addGoal(newGoalForm);
-    setIsGoalFormOpen(false);
-    setNewGoalForm({ title: '', area: 'Career', priority: 'Medium', targetDate: '' });
+  const [shopItems, setShopItems] = useState<ShopItem[]>(() => {
+    const savedItems = localStorage.getItem('lifeos_shopItems');
+    return savedItems ? (JSON.parse(savedItems) as ShopItem[]) : INITIAL_SHOP_ITEMS;
+  });
+
+  // LOGIC: STREAK (CHUỖI NGÀY LIÊN TỤC)
+  const [streak, setStreak] = useState<number>(() => {
+    const saved = localStorage.getItem('lifeos_streak');
+    return saved ? parseInt(saved, 10) : 1; 
+  });
+
+  const [lastLogin, setLastLogin] = useState<string>(() => {
+    const saved = localStorage.getItem('lifeos_lastLogin');
+    return saved || new Date().toDateString();
+  });
+
+  // Kiểm tra Streak mỗi khi load app
+  useEffect(() => {
+    const today = new Date();
+    const todayStr = today.toDateString();
+    
+    if (lastLogin !== todayStr) {
+      const lastDate = new Date(lastLogin);
+      // Reset giờ về 0 để tính chính xác khoảng cách ngày
+      today.setHours(0, 0, 0, 0);
+      lastDate.setHours(0, 0, 0, 0);
+      
+      const diffTime = Math.abs(today.getTime() - lastDate.getTime());
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)); 
+      
+      if (diffDays === 1) {
+        setStreak(prev => prev + 1); // Đăng nhập ngày hôm sau -> Tăng streak
+      } else {
+        setStreak(1); // Trễ quá 1 ngày -> Reset streak
+      }
+      setLastLogin(todayStr);
+    }
+  }, [lastLogin]);
+
+  useEffect(() => {
+    localStorage.setItem('lifeos_coins', coins.toString());
+  }, [coins]);
+
+  useEffect(() => {
+    localStorage.setItem('lifeos_shopItems', JSON.stringify(shopItems));
+  }, [shopItems]);
+
+  useEffect(() => {
+    localStorage.setItem('lifeos_streak', streak.toString());
+    localStorage.setItem('lifeos_lastLogin', lastLogin);
+  }, [streak, lastLogin]);
+
+  const [history, setHistory] = useState<HistoryLog[]>([
+    { id: 1, action: 'Hệ thống: Hoàn thành Task', type: 'good', xp: '+20', time: '2 giờ trước' },
+    { id: 2, action: 'Hệ thống: Quá hạn Deadline', type: 'bad', xp: '-40', time: 'Hôm qua' },
+  ]);
+
+  // LOGIC KHU VƯỜN
+  const currentStage = STAGES.slice().reverse().find((s: Stage) => growthXP >= s.minXP) || STAGES[0];
+  const nextStage = STAGES.find((s: Stage) => s.level === currentStage.level + 1);
+  const progressPercent = nextStage 
+    ? ((growthXP - currentStage.minXP) / (nextStage.minXP - currentStage.minXP)) * 100 
+    : 100;
+  const displayVisual = currentStage.visual === 'FRUIT' ? selectedSeed.fruitIcon : currentStage.visual;
+
+  // Tính toán hình ảnh cây cho Streak
+  const getStreakVisual = (days: number) => {
+    if (days < 3) return '🌰'; // 1-2 ngày
+    if (days < 7) return '🌱'; // 3-6 ngày
+    if (days < 14) return '🪴'; // 7-13 ngày
+    if (days < 30) return '🌳'; // 14-29 ngày
+    return '🌲✨'; // 30+ ngày
+  };
+  const streakVisual = getStreakVisual(streak);
+
+  const simulateTaskComplete = () => {
+    setGrowthXP((prev: number) => Math.min(prev + 20, 120));
+    setHistory((prev: HistoryLog[]) => [{ id: Date.now(), action: 'Hoàn thành Task 🚀', type: 'good', xp: '+20', time: 'Vừa xong' }, ...prev].slice(0, 6));
   };
 
-  const syncSelectedGoal = (updatedGoal: GrowthGoal) => {
-    updateGoal(updatedGoal);
-    setSelectedGoal(updatedGoal);
+  const simulateTaskOverdue = () => {
+    setGrowthXP((prev: number) => Math.max(prev - 40, 0));
+    setHistory((prev: HistoryLog[]) => [{ id: Date.now(), action: 'Trễ Deadline 🥀', type: 'bad', xp: '-40', time: 'Vừa xong' }, ...prev].slice(0, 6));
   };
+
+  const handleHarvest = () => {
+    if (currentStage.level === 5) {
+      setCoins((prev: number) => prev + 100);
+      setGrowthXP(20); 
+      setHistory((prev: HistoryLog[]) => [{ id: Date.now(), action: `Thu hoạch ${selectedSeed.name} 🎁`, type: 'good', xp: 'Reset', time: 'Vừa xong' }, ...prev].slice(0, 6));
+      alert(`Đã thu hoạch! Bạn nhận được 100 Xu.`);
+    }
+  };
+
+  const handleGameOver = (score: number) => {
+    setCoins((prev: number) => prev + score);
+    setPlaysLeft((prev: number) => prev - 1);
+  };
+
+  const handleShopAction = (item: ShopItem) => {
+    if (!item.unlocked) {
+      if (coins >= item.price) {
+        setCoins((c: number) => c - item.price);
+        setShopItems((prev: ShopItem[]) => prev.map((i: ShopItem) => i.id === item.id ? { ...i, unlocked: true, equipped: true } : (i.type === item.type ? { ...i, equipped: false } : i)));
+        alert(`🎉 Mua thành công và đã trang bị: ${item.name}!`);
+      } else {
+        alert("Bạn không đủ Xu! Hãy chăm chỉ làm việc hoặc chơi minigame để kiếm thêm.");
+      }
+    } else {
+      setShopItems((prev: ShopItem[]) => prev.map((i: ShopItem) => {
+        if (i.id === item.id) return { ...i, equipped: true };
+        if (i.type === item.type) return { ...i, equipped: false };
+        return i;
+      }));
+    }
+  };
+
+  const isSakuraActive = shopItems.find((i: ShopItem) => i.id === 'theme-pink')?.equipped;
 
   return (
-    <div className="relative min-h-full rounded-2xl overflow-hidden bg-[#FE9EC7]/10 dark:bg-slate-950 text-slate-800 dark:text-white flex flex-col font-sans transition-colors duration-500">
-      <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?q=80&w=2000&auto=format&fit=crop')] bg-cover bg-center opacity-5 mix-blend-multiply dark:opacity-10 dark:mix-blend-normal transition-opacity duration-500"></div>
+    <>
+      {isSakuraActive && <SakuraThemeEffect />}
 
-      <div className="relative z-10 p-6 flex flex-col h-full space-y-6 overflow-y-auto custom-scrollbar">
-        
-        {/* HEADER */}
-        <div className="flex justify-between items-center bg-white/80 dark:bg-slate-900/60 backdrop-blur-xl border border-[#FE9EC7]/50 dark:border-slate-800 p-5 rounded-2xl shadow-sm dark:shadow-none transition-colors">
-          <div>
-            <h2 className="text-2xl font-bold text-slate-800 dark:text-white flex items-center gap-2 transition-colors">
-              <Sprout className="text-pink-500 dark:text-emerald-600 transition-colors" /> Personal Growth
-            </h2>
-            <p className="text-slate-500 dark:text-slate-400 text-sm mt-1 font-medium transition-colors">Từ dữ liệu đến hành động. Quản lý mục tiêu và kỹ năng của bạn.</p>
-          </div>
-          <button onClick={() => setIsGoalFormOpen(true)} className="px-5 py-2.5 bg-[#FE9EC7] dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-bold rounded-xl hover:brightness-95 dark:hover:bg-slate-700 transition-all flex items-center gap-2 shadow-sm">
-            <Plus size={16}/> New Goal
-          </button>
-        </div>
+      <div className={`relative min-h-full rounded-2xl overflow-hidden flex flex-col font-sans transition-colors duration-500 ${
+        isSakuraActive 
+          ? 'bg-gradient-to-br from-white to-pink-100 dark:from-slate-900 dark:to-pink-950 text-pink-950 dark:text-pink-100 border-2 border-pink-300 shadow-pink-200/50' 
+          : 'bg-[#FE9EC7]/5 dark:bg-slate-950 text-slate-800 dark:text-white'
+      }`}>
+        <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1518531933037-91b2f5f229cc?q=80&w=2000&auto=format&fit=crop')] bg-cover bg-center opacity-5 mix-blend-multiply dark:opacity-10 dark:mix-blend-normal transition-opacity duration-500"></div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 flex-1">
-          {/* CỘT TRÁI: INSIGHTS & GARDEN */}
-          <div className="col-span-1 space-y-6">
-            <div className="bg-gradient-to-br from-pink-100 to-rose-100 dark:from-blue-600 dark:to-indigo-800 rounded-2xl p-6 shadow-sm dark:shadow-xl border border-pink-200 dark:border-blue-400/30 relative overflow-hidden transition-colors">
-              <BrainCircuit className="absolute -right-4 -bottom-4 w-32 h-32 text-pink-200/50 dark:text-white dark:opacity-10 transition-colors" />
-              <h3 className="text-sm font-bold uppercase tracking-wider text-pink-700 dark:text-blue-200 mb-4 flex items-center gap-2 transition-colors">
-                <Target size={16} /> Next Focus
-              </h3>
-              {insights.type === 'actionable' ? (
-                <div className="relative z-10">
-                  <h4 className="text-xl font-bold mb-2 text-slate-800 dark:text-white transition-colors">{insights.title}</h4>
-                  <p className="text-sm text-slate-700 dark:text-blue-100 mb-5 leading-relaxed bg-white/40 dark:bg-black/20 p-3 rounded-xl border border-white/60 dark:border-white/10 shadow-inner transition-colors">
-                    <span className="font-semibold text-pink-600 dark:text-white transition-colors">Lý do:</span> {insights.reason}
-                  </p>
-                  <button className="px-4 py-2.5 bg-white dark:bg-white/10 backdrop-blur border border-pink-100 dark:border-white/20 text-pink-600 dark:text-white font-bold text-sm rounded-xl hover:bg-pink-50 dark:hover:bg-white dark:hover:text-indigo-700 transition-all shadow-sm w-full">
-                    {insights.action}
-                  </button>
-                </div>
-              ) : (
-                <p className="text-sm text-slate-700 dark:text-blue-200 transition-colors">{insights.message}</p>
-              )}
+        <div className="relative z-10 flex flex-col h-full h-[calc(100vh-100px)] overflow-y-auto p-6 space-y-6 custom-scrollbar">
+          
+          {/* HEADER & TABS */}
+          <div className={`backdrop-blur-xl border rounded-2xl p-5 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4 transition-colors ${
+            isSakuraActive ? 'bg-white/90 dark:bg-slate-900/80 border-pink-300' : 'bg-white/80 dark:bg-slate-900/60 border-[#FE9EC7]/50 dark:border-slate-800'
+          }`}>
+            <div>
+              <h1 className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-500 to-teal-400 flex items-center gap-2">
+                <TreeDeciduous size={28} className="text-emerald-500"/> Life Garden {isSakuraActive && '🌸'}
+              </h1>
+              <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">Làm việc chăm chỉ, tích lũy điểm XP, và thu hoạch!</p>
             </div>
 
-            <div className="bg-white/80 dark:bg-slate-900/60 backdrop-blur-md border border-[#FE9EC7]/50 dark:border-slate-800 rounded-2xl p-5 shadow-sm dark:shadow-none transition-colors">
-              <h3 className="text-sm font-black text-slate-800 dark:text-emerald-400 mb-4 flex items-center gap-2 transition-colors">
-                <Sprout size={18} className="text-pink-500 dark:text-emerald-500 transition-colors" /> Life Garden
-              </h3>
-              <div className="space-y-3">
-                {lifeGarden.map(item => (
-                  <div key={item.id} className="flex items-center justify-between p-3.5 bg-pink-50 dark:bg-slate-800/50 rounded-xl border border-pink-100 dark:border-slate-700 shadow-sm dark:shadow-none transition-colors">
+            <div className="flex flex-wrap items-center gap-3">
+              {/* STREAK WIDGET */}
+              <div 
+                className="flex items-center gap-2 bg-orange-100 dark:bg-orange-500/20 px-4 py-2 rounded-xl border border-orange-200 dark:border-orange-500/30 shadow-sm transition-all hover:scale-105 cursor-help"
+                title={`Bạn đã liên tục vào app ${streak} ngày!\nChuỗi càng dài cây càng phát triển: 🌰 🌱 🪴 🌳 🌲✨`}
+              >
+                <div className="relative">
+                  <Flame size={18} className="text-orange-500" />
+                  <span className="absolute -top-3 -right-2 text-sm">{streakVisual}</span>
+                </div>
+                <span className="font-black text-orange-600 dark:text-orange-400 pl-2">{streak} Ngày</span>
+              </div>
+
+              {/* COIN WIDGET */}
+              <div className="flex items-center gap-2 bg-amber-100 dark:bg-amber-500/20 px-4 py-2 rounded-xl border border-amber-200 dark:border-amber-500/30 shadow-sm">
+                <Coins size={18} className="text-amber-500" />
+                <span className="font-black text-amber-600 dark:text-amber-400">{coins} Xu</span>
+              </div>
+              
+              <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl shadow-inner ml-2">
+                <button onClick={() => setActiveTab('garden')} className={`px-4 py-1.5 text-sm font-bold rounded-lg transition-colors ${activeTab === 'garden' ? 'bg-white dark:bg-slate-600 shadow-sm text-emerald-600 dark:text-emerald-400' : 'text-slate-500 hover:text-slate-700'}`}>Khu Vườn</button>
+                <button onClick={() => setActiveTab('shop')} className={`px-4 py-1.5 text-sm font-bold rounded-lg transition-colors ${activeTab === 'shop' ? 'bg-white dark:bg-slate-600 shadow-sm text-pink-600 dark:text-pink-400' : 'text-slate-500 hover:text-slate-700'}`}>Cửa Hàng</button>
+                <button onClick={() => setActiveTab('game')} className={`flex items-center gap-1 px-4 py-1.5 text-sm font-bold rounded-lg transition-colors ${activeTab === 'game' ? 'bg-white dark:bg-slate-600 shadow-sm text-rose-500 dark:text-rose-400' : 'text-slate-500 hover:text-slate-700'}`}>
+                  <Gamepad2 size={16}/> Minigame
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* TAB 1: KHU VƯỜN */}
+          {activeTab === 'garden' && (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-in fade-in duration-300">
+              <div className="lg:col-span-2 bg-gradient-to-b from-sky-100 to-emerald-50 dark:from-slate-900 dark:to-slate-800/80 border border-emerald-100 dark:border-slate-700 rounded-3xl p-8 flex flex-col items-center justify-center relative overflow-hidden shadow-inner group">
+                <div className="absolute top-6 left-6 text-yellow-400 animate-spin-slow">
+                  <Sun size={48} />
+                </div>
+                <div className="w-full max-w-md mb-12 relative z-10">
+                  <div className="flex justify-between items-end mb-2">
+                    <span className="text-sm font-black text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">{currentStage.name}</span>
+                    <span className="text-xs font-bold text-slate-500">XP: {growthXP}/100</span>
+                  </div>
+                  <div className="w-full h-4 bg-white/50 dark:bg-slate-950 rounded-full overflow-hidden border border-white dark:border-slate-700 shadow-inner relative">
+                    <div 
+                      className={`h-full rounded-full transition-all duration-1000 ease-out ${currentStage.level === 5 ? 'bg-gradient-to-r from-amber-400 to-yellow-500 animate-pulse' : 'bg-gradient-to-r from-emerald-400 to-green-500'}`}
+                      style={{ width: `${Math.min(progressPercent, 100)}%` }}
+                    ></div>
+                  </div>
+                  <div className="flex justify-between mt-2 px-1 text-[10px] font-bold text-slate-400">
+                    {STAGES.map((s: Stage) => (
+                      <span key={s.level} className={growthXP >= s.minXP ? 'text-emerald-500' : ''}>{s.visual === 'FRUIT' ? '🍎' : s.visual}</span>
+                    ))}
+                  </div>
+                </div>
+                <div className="relative w-64 h-64 flex items-end justify-center mb-8">
+                  <div className="absolute bottom-0 w-48 h-12 bg-amber-900/40 dark:bg-amber-950/60 rounded-[100%] blur-sm"></div>
+                  <div 
+                    onClick={currentStage.level === 5 ? handleHarvest : undefined}
+                    className={`relative z-10 text-[130px] leading-none transition-transform duration-500 filter drop-shadow-2xl origin-bottom ${currentStage.level === 5 ? 'animate-bounce cursor-pointer hover:scale-110' : 'group-hover:rotate-2'}`} 
+                    title={`Giai đoạn: ${currentStage.name}`}
+                  >
+                    {displayVisual}
+                  </div>
+                  {currentStage.level === 5 && <div className="absolute inset-0 bg-yellow-400/20 rounded-full blur-3xl animate-pulse -z-10"></div>}
+                </div>
+                <div className="mt-4 flex flex-wrap justify-center gap-3">
+                  <button onClick={simulateTaskComplete} className="flex items-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white px-5 py-2.5 rounded-xl font-bold transition-all shadow-lg shadow-emerald-500/30 hover:-translate-y-1">
+                    <CheckCircle2 size={18} /> Hoàn thành Task (+20 XP)
+                  </button>
+                  <button onClick={simulateTaskOverdue} className="flex items-center gap-2 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400 px-5 py-2.5 rounded-xl font-bold transition-all border border-slate-200 dark:border-slate-700">
+                    <AlertTriangle size={18} /> Trễ Task (-40 XP)
+                  </button>
+                </div>
+              </div>
+
+              <div className="lg:col-span-1 space-y-6 flex flex-col">
+                <div className={`border rounded-3xl p-6 shadow-sm transition-colors ${isSakuraActive ? 'bg-white/90 dark:bg-slate-900 border-pink-200' : 'bg-white/80 dark:bg-slate-900/60 border-[#FE9EC7]/50 dark:border-slate-800'}`}>
+                  <h3 className="font-black text-slate-800 dark:text-white mb-4">Loại Hạt Giống</h3>
+                  <div className="grid grid-cols-2 gap-3">
+                    {SEEDS.map((seed: Seed) => (
+                      <button 
+                        key={seed.id}
+                        onClick={() => { 
+                          if(confirm('Đổi giống sẽ reset tiến trình cây hiện tại về 0. Bắt đầu lại?')) {
+                            setSelectedSeed(seed); setGrowthXP(0); 
+                          }
+                        }}
+                        className={`p-3 rounded-2xl border-2 transition-all flex flex-col items-center gap-2 ${selectedSeed.id === seed.id ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-500/10 scale-105 shadow-md' : 'border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 hover:border-emerald-200'}`}
+                      >
+                        <span className="text-3xl">{seed.fruitIcon}</span>
+                        <span className={`text-xs font-bold text-center ${selectedSeed.id === seed.id ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500'}`}>{seed.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className={`border rounded-3xl p-6 shadow-sm flex-1 overflow-hidden flex flex-col transition-colors ${isSakuraActive ? 'bg-white/90 dark:bg-slate-900 border-pink-200' : 'bg-white/80 dark:bg-slate-900/60 border-[#FE9EC7]/50 dark:border-slate-800'}`}>
+                  <h3 className="font-black text-slate-800 dark:text-white mb-4 flex items-center gap-2">
+                    <Activity size={18} className="text-blue-500"/> Hoạt Động (Auto Sync)
+                  </h3>
+                  <div className="space-y-4 overflow-y-auto custom-scrollbar pr-2 flex-1">
+                    {history.map((item: HistoryLog) => (
+                      <div key={item.id} className="flex justify-between items-center animate-in slide-in-from-right-4">
+                        <div className="flex items-center gap-3">
+                          <div className={`p-2 rounded-xl ${item.type === 'good' ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400' : 'bg-rose-100 text-rose-600 dark:bg-rose-500/20 dark:text-rose-400'}`}>
+                            {item.type === 'good' ? <TrendingUp size={14}/> : <TrendingDown size={14}/>}
+                          </div>
+                          <div>
+                            <p className="text-sm font-bold text-slate-700 dark:text-slate-300 truncate max-w-[140px]">{item.action}</p>
+                            <p className="text-[10px] font-medium text-slate-400">{item.time}</p>
+                          </div>
+                        </div>
+                        <span className={`text-sm font-black whitespace-nowrap ${item.type === 'good' ? 'text-emerald-500' : 'text-rose-500'}`}>
+                          {item.xp}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: CỬA HÀNG THEME */}
+          {activeTab === 'shop' && (
+            <div className="animate-in fade-in zoom-in-95 duration-300">
+              <div className="bg-gradient-to-r from-amber-100 to-orange-100 dark:from-amber-900/40 dark:to-orange-900/40 border border-amber-200 dark:border-amber-500/30 rounded-3xl p-8 mb-8 text-center relative overflow-hidden">
+                <div className="absolute top-0 right-0 p-8 text-amber-500/20 rotate-12"><Sparkles size={120} /></div>
+                <ShoppingBag size={48} className="mx-auto text-amber-500 mb-4 relative z-10" />
+                <h2 className="text-2xl font-black text-amber-700 dark:text-amber-400 mb-2 relative z-10">Tiệm Tạp Hóa LifeOS</h2>
+                <p className="text-amber-600/80 dark:text-amber-500/80 text-sm max-w-lg mx-auto font-medium relative z-10">
+                  Tích lũy Xu từ việc hoàn thành tiến độ cây trồng. 
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                {shopItems.map((item: ShopItem) => (
+                  <div key={item.id} className={`border rounded-3xl p-6 shadow-sm flex flex-col justify-between group hover:-translate-y-1 transition-all hover:shadow-lg ${
+                    isSakuraActive ? 'bg-white/90 dark:bg-slate-900 border-pink-200' : 'bg-white/80 dark:bg-slate-900/60 border-[#FE9EC7]/50 dark:border-slate-800'
+                  }`}>
                     <div>
-                      <p className="text-xs font-bold text-slate-800 dark:text-slate-200 transition-colors">{item.title}</p>
-                      <p className={`text-sm font-black mt-0.5 drop-shadow-sm transition-colors ${item.color}`}>{item.stage}</p>
+                      <div className="text-5xl mb-4 group-hover:scale-110 transition-transform text-center">{item.icon}</div>
+                      <h3 className="text-lg font-bold text-slate-800 dark:text-white text-center mb-1">{item.name}</h3>
                     </div>
-                    <div className="w-10 h-10 rounded-full bg-white dark:bg-slate-900 border border-pink-200 dark:border-slate-700 flex items-center justify-center font-bold text-pink-600 dark:text-emerald-400 text-xs shadow-sm transition-colors">
-                      {item.progress}%
+                    
+                    <div className="mt-6">
+                      {item.equipped ? (
+                        <button className="w-full py-3 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-black rounded-xl flex items-center justify-center gap-2 cursor-default">
+                          <CheckCircle2 size={18} /> Đang trang bị
+                        </button>
+                      ) : item.unlocked ? (
+                        <button 
+                          onClick={() => handleShopAction(item)}
+                          className="w-full py-3 bg-blue-500 hover:bg-blue-600 text-white font-black rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-blue-500/30 transition-all"
+                        >
+                          <RefreshCw size={18} /> Sử dụng
+                        </button>
+                      ) : (
+                        <button 
+                          onClick={() => handleShopAction(item)}
+                          className={`w-full py-3 font-black rounded-xl flex items-center justify-center gap-2 transition-all ${coins >= item.price ? 'bg-amber-400 hover:bg-amber-500 text-amber-950 shadow-lg shadow-amber-400/30' : 'bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed'}`}
+                        >
+                          {coins >= item.price ? 'Mua ngay' : <Lock size={16}/>} 
+                          <span>{item.price} Xu</span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
-                {lifeGarden.length === 0 && <p className="text-sm text-slate-500">Chưa có mục tiêu nào được gieo mầm.</p>}
               </div>
             </div>
+          )}
+
+          {/* TAB 3: MINIGAME HỨNG CÀ CHUA */}
+          {activeTab === 'game' && (
+            <TomatoGame 
+              onGameOver={handleGameOver} 
+              playsLeft={playsLeft} 
+            />
+          )}
+
+        </div>
+      </div>
+    </>
+  );
+}
+
+// ==========================================
+// COMPONENT: SAKURA THEME EFFECT
+// ==========================================
+function SakuraThemeEffect() {
+  return (
+    <div className="fixed inset-0 z-[9999] pointer-events-none overflow-hidden">
+      <div className="absolute inset-0 bg-pink-300/15 mix-blend-multiply dark:bg-pink-950/30 transition-all duration-1000"></div>
+      
+      <style>{`
+        .petal {
+          position: absolute;
+          background: linear-gradient(135deg, #ffb7c5 0%, #ff6b8b 100%);
+          border-radius: 15px 15px 15px 0;
+          box-shadow: 0 0 10px rgba(255, 183, 197, 0.6);
+          opacity: 0.85;
+          animation: fall linear infinite;
+        }
+        @keyframes fall {
+          0% { 
+            transform: translateY(-10vh) translateX(0) rotate(0deg) scale(0.5); 
+            opacity: 0; 
+          }
+          10% { opacity: 0.85; }
+          90% { opacity: 0.85; }
+          100% { 
+            transform: translateY(110vh) translateX(25vw) rotate(360deg) scale(1.1); 
+            opacity: 0; 
+          }
+        }
+      `}</style>
+
+      {Array.from({ length: 45 }).map((_, i) => {
+        const left = Math.random() * 100;
+        const animDuration = 6 + Math.random() * 8; 
+        const animDelay = Math.random() * 10;
+        const scale = 0.4 + Math.random() * 0.6;
+        
+        return (
+          <div
+            key={i}
+            className="petal"
+            style={{
+              left: `${left}vw`,
+              width: `${14 * scale}px`,
+              height: `${14 * scale}px`,
+              animationDuration: `${animDuration}s`,
+              animationDelay: `-${animDelay}s`,
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+// ==========================================
+// COMPONENT: TOMATO MINIGAME
+// ==========================================
+function TomatoGame({ onGameOver, playsLeft }: { onGameOver: (s: number) => void, playsLeft: number }) {
+  const [gameState, setGameState] = useState<'idle' | 'playing' | 'gameover'>('idle');
+  const [timeLeft, setTimeLeft] = useState<number>(30);
+  const [score, setScore] = useState<number>(0);
+  const [isMuted, setIsMuted] = useState<boolean>(false);
+  
+  type ItemType = 'tomato' | 'bomb';
+  interface GameItem {
+    id: number;
+    x: number;
+    y: number;
+    type: ItemType;
+  }
+
+  const [items, setItems] = useState<GameItem[]>([]);
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const basketDivRef = useRef<HTMLDivElement>(null);
+  const basketXRef = useRef<number>(50); 
+  const startTimeRef = useRef<number>(0);
+  
+  const bgmRef = useRef<HTMLAudioElement | null>(null);
+  const popRef = useRef<HTMLAudioElement | null>(null);
+  const bombSfxRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    bgmRef.current = new Audio('https://cdn.pixabay.com/download/audio/2022/02/10/audio_fc8627b4cb.mp3?filename=fun-life-112188.mp3');
+    bgmRef.current.loop = true;
+    bgmRef.current.volume = 0.2;
+    
+    popRef.current = new Audio('https://cdn.pixabay.com/download/audio/2021/08/04/audio_0625c1539c.mp3?filename=pop-39222.mp3');
+    popRef.current.volume = 0.6;
+
+    bombSfxRef.current = new Audio('https://cdn.pixabay.com/download/audio/2021/08/04/audio_c6ccf3232f.mp3?filename=negative_beeps-6008.mp3');
+    bombSfxRef.current.volume = 0.8;
+    
+    return () => {
+      bgmRef.current?.pause();
+      document.exitPointerLock?.();
+    }
+  }, []);
+
+  const playSfx = (type: 'pop' | 'bomb') => {
+    if (!isMuted) {
+      if (type === 'pop' && popRef.current) {
+        popRef.current.currentTime = 0;
+        popRef.current.play().catch(() => {});
+      } else if (type === 'bomb' && bombSfxRef.current) {
+        bombSfxRef.current.currentTime = 0;
+        bombSfxRef.current.play().catch(() => {});
+      }
+    }
+  };
+
+  const startGame = async () => {
+    if (playsLeft <= 0) {
+      alert("Bạn đã hết lượt chơi hôm nay!");
+      return;
+    }
+    setGameState('playing');
+    setTimeLeft(30);
+    setScore(0);
+    setItems([]);
+    if (!isMuted) bgmRef.current?.play().catch(() => {});
+    
+    if (containerRef.current) {
+      try {
+        await containerRef.current.requestPointerLock();
+      } catch (err) {
+        console.warn("Trình duyệt không hỗ trợ Pointer Lock hoặc bị từ chối.");
+      }
+    }
+  };
+
+  const handleContainerClick = () => {
+    if (gameState === 'playing' && document.pointerLockElement !== containerRef.current) {
+      containerRef.current?.requestPointerLock().catch(() => {});
+    }
+  };
+
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      if (gameState !== 'playing' || !containerRef.current) return;
+
+      const rect = containerRef.current.getBoundingClientRect();
+
+      if (document.pointerLockElement === containerRef.current) {
+        const delta = (e.movementX / rect.width) * 100 * 1.5; 
+        basketXRef.current = Math.max(5, Math.min(95, basketXRef.current + delta));
+      } 
+      else {
+        let x = ((e.clientX - rect.left) / rect.width) * 100;
+        basketXRef.current = Math.max(5, Math.min(95, x));
+      }
+
+      if (basketDivRef.current) {
+        basketDivRef.current.style.left = `${basketXRef.current}%`;
+      }
+    };
+
+    document.addEventListener('mousemove', handleMouseMove);
+    return () => document.removeEventListener('mousemove', handleMouseMove);
+  }, [gameState]);
+
+  useEffect(() => {
+    let spawnAccumulator = 0;
+    let physicsTimer: ReturnType<typeof setInterval>;
+    let clockTimer: ReturnType<typeof setInterval>;
+
+    if (gameState === 'playing') {
+      startTimeRef.current = Date.now();
+
+      clockTimer = setInterval(() => {
+        setTimeLeft((prev: number) => {
+          if (prev <= 1) {
+            setGameState('gameover');
+            document.exitPointerLock?.(); 
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+
+      physicsTimer = setInterval(() => {
+        const elapsed = Math.min(30, (Date.now() - startTimeRef.current) / 1000);
+        
+        const fallSpeed = 1.5 + (elapsed / 30) * 2.5; 
+        const spawnInterval = 600 - (elapsed / 30) * 400; 
+
+        setItems((prev: GameItem[]) => {
+          let next = prev.map((t: GameItem) => ({ ...t, y: t.y + fallSpeed })).filter((t: GameItem) => t.y < 100);
+          
+          next = next.filter((t: GameItem) => {
+            if (t.y >= 80 && t.y <= 95 && Math.abs(t.x - basketXRef.current) < 12) {
+              if (t.type === 'tomato') {
+                setScore((s: number) => s + 1);
+                playSfx('pop');
+              } else if (t.type === 'bomb') {
+                setScore((s: number) => Math.max(0, s - 3)); 
+                playSfx('bomb');
+              }
+              return false; 
+            }
+            return true;
+          });
+
+          spawnAccumulator += 30;
+          if (spawnAccumulator >= spawnInterval) {
+            spawnAccumulator = 0;
+            const type: ItemType = Math.random() > 0.15 ? 'tomato' : 'bomb'; 
+            next.push({ id: Math.random(), x: Math.random() * 90 + 5, y: -10, type });
+          }
+          return next;
+        });
+      }, 30);
+    }
+
+    return () => {
+      clearInterval(clockTimer);
+      clearInterval(physicsTimer);
+    };
+  }, [gameState]);
+
+  useEffect(() => {
+    if (gameState === 'gameover') {
+      bgmRef.current?.pause();
+      onGameOver(score);
+    }
+  }, [gameState]);
+
+  return (
+    <div className="flex-1 flex flex-col animate-in fade-in zoom-in-95 duration-300 min-h-[750px] h-[calc(100vh-160px)]">
+      {/* Header Game */}
+      <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-rose-200 dark:border-rose-900/50 rounded-t-3xl p-6 shadow-sm flex flex-col md:flex-row justify-between items-center gap-4 z-10 relative">
+        <div>
+          <h2 className="text-2xl font-black text-rose-500 dark:text-rose-400 flex items-center gap-2">
+            <Gamepad2 size={28}/> Tomato Catcher
+          </h2>
+          <p className="text-slate-500 text-sm mt-1 font-medium">Bấm Bắt đầu để khóa chuột. Hứng 🍅 (+1 Xu) - Né 💣 (-3 Xu)</p>
+        </div>
+        
+        <div className="flex items-center gap-4 bg-slate-100 dark:bg-slate-800 p-2 rounded-2xl shadow-inner">
+          <div className="bg-amber-100 text-amber-600 dark:bg-amber-500/20 px-4 py-2 rounded-xl font-bold">
+            Lượt: {playsLeft}/5
           </div>
-
-          {/* CỘT PHẢI: ACTIVE GOALS */}
-          <div className="col-span-1 lg:col-span-2 bg-white/80 dark:bg-slate-900/60 backdrop-blur-md border border-[#FE9EC7]/50 dark:border-slate-800 rounded-2xl shadow-sm dark:shadow-none p-6 flex flex-col transition-colors">
-            <div className="flex justify-between items-center mb-6">
-              <h3 className="text-lg font-black text-slate-800 dark:text-white transition-colors">Mục tiêu đang phát triển</h3>
-              <span className="text-sm font-bold text-pink-600 dark:text-blue-400 px-3 py-1 bg-pink-50 dark:bg-blue-500/10 border border-pink-100 dark:border-blue-500/20 rounded-full shadow-sm transition-colors">{goals.filter(g => g.status === 'Active').length} Active</span>
-            </div>
-
-            {goals.length === 0 ? (
-               <div className="flex-1 flex flex-col justify-center items-center text-slate-400">
-                  <Target size={48} className="mb-4 opacity-50" />
-                  <p>Không có mục tiêu nào. Nhấn "New Goal" để bắt đầu hành trình!</p>
-               </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                {goals.map(goal => {
-                  const progress = calculateGoalProgress(goal);
-                  return (
-                    <div 
-                      key={goal.id} onClick={() => setSelectedGoal(goal)}
-                      className={`p-5 border border-pink-100 dark:border-slate-700 rounded-2xl hover:border-pink-300 dark:hover:border-blue-500 transition-all cursor-pointer group bg-white dark:bg-slate-800/40 shadow-sm hover:shadow-md ${goal.status !== 'Active' ? 'opacity-60 grayscale' : ''}`}
-                    >
-                      <div className="flex justify-between items-start mb-3">
-                        <span className="px-2.5 py-1 bg-pink-100 dark:bg-indigo-500/20 text-pink-700 dark:text-indigo-300 text-[10px] font-bold uppercase rounded-md shadow-sm border border-pink-200 dark:border-indigo-500/30 transition-colors">
-                          {goal.area}
-                        </span>
-                        <div className="flex gap-2 items-center">
-                           {goal.status !== 'Active' && <span className="text-[10px] font-bold text-slate-500 uppercase">{goal.status}</span>}
-                           {goal.priority === 'High' && <AlertCircle size={18} className="text-rose-500 drop-shadow-sm" />}
-                        </div>
-                      </div>
-                      <h4 className="text-base font-black text-slate-800 dark:text-white group-hover:text-pink-600 dark:group-hover:text-indigo-400 transition-colors mb-4 pr-2">
-                        {goal.title}
-                      </h4>
-                      
-                      <div className="mb-5">
-                        <div className="flex justify-between text-xs font-bold mb-2">
-                          <span className="text-slate-500 dark:text-slate-400 transition-colors">Tiến độ tổng thể</span>
-                          <span className="text-pink-600 dark:text-indigo-400 transition-colors">{progress}%</span>
-                        </div>
-                        <div className="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden shadow-inner transition-colors">
-                          <div className="h-full bg-[#FE9EC7] dark:bg-gradient-to-r dark:from-indigo-500 dark:to-blue-500 rounded-full transition-all duration-1000" style={{width: `${progress}%`}}></div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-4 text-xs text-slate-600 dark:text-slate-400 font-bold pt-3 border-t border-pink-50 dark:border-slate-700/50 transition-colors">
-                        <span className="flex items-center gap-1"><BrainCircuit size={16} className="text-pink-400 dark:text-indigo-400 transition-colors"/> {goal.skills.length} Skills</span>
-                        <span className="flex items-center gap-1"><Link2 size={16} className="text-blue-400 dark:text-blue-500 transition-colors"/> {goal.connectedData.length} Sources</span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+          <div className="bg-rose-100 text-rose-600 dark:bg-rose-500/20 px-4 py-2 rounded-xl font-bold flex items-center gap-1 w-24 justify-center">
+            <Timer size={16}/> {timeLeft}s
           </div>
+          <button 
+            onClick={() => {
+              setIsMuted(!isMuted);
+              if (bgmRef.current) bgmRef.current.muted = !isMuted;
+            }}
+            className="p-2 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white transition-colors"
+          >
+            {isMuted ? <VolumeX size={20}/> : <Volume2 size={20}/>}
+          </button>
         </div>
       </div>
 
-      {/* MODAL: CREATE NEW GOAL */}
-      {isGoalFormOpen && (
-        <div className="fixed inset-0 bg-slate-950/40 dark:bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in">
-           <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl w-full max-w-lg border border-pink-100 dark:border-slate-700 overflow-hidden">
-             <div className="flex justify-between p-6 border-b border-pink-50 dark:border-slate-800">
-               <h2 className="text-xl font-black text-slate-800 dark:text-white">Tạo Mục Tiêu Phát Triển</h2>
-               <button onClick={() => setIsGoalFormOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-white"><X size={20}/></button>
-             </div>
-             <div className="p-6 space-y-4">
-               <div>
-                 <label className="block text-sm font-bold text-slate-600 dark:text-slate-400 mb-2">Tên mục tiêu</label>
-                 <input type="text" value={newGoalForm.title} onChange={e => setNewGoalForm({...newGoalForm, title: e.target.value})} className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-sm text-slate-800 dark:text-white outline-none focus:border-pink-500" placeholder="VD: Trở thành Data Analyst"/>
-               </div>
-               <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-bold text-slate-600 dark:text-slate-400 mb-2">Lĩnh vực (Area)</label>
-                    <select value={newGoalForm.area} onChange={e => setNewGoalForm({...newGoalForm, area: e.target.value})} className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-sm text-slate-800 dark:text-white outline-none focus:border-pink-500">
-                      <option value="Career">Career</option>
-                      <option value="Soft Skills">Soft Skills</option>
-                      <option value="Health">Health</option>
-                      <option value="Finance">Finance</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-bold text-slate-600 dark:text-slate-400 mb-2">Độ ưu tiên</label>
-                    <select value={newGoalForm.priority} onChange={e => setNewGoalForm({...newGoalForm, priority: e.target.value as 'Low'|'Medium'|'High'})} className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-sm text-slate-800 dark:text-white outline-none focus:border-pink-500">
-                      <option value="Low">Thấp</option>
-                      <option value="Medium">Trung bình</option>
-                      <option value="High">Cao</option>
-                    </select>
-                  </div>
-               </div>
-               <div>
-                  <label className="block text-sm font-bold text-slate-600 dark:text-slate-400 mb-2">Hạn chót (Target Date)</label>
-                  <input type="date" value={newGoalForm.targetDate} onChange={e => setNewGoalForm({...newGoalForm, targetDate: e.target.value})} className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-sm text-slate-800 dark:text-white outline-none focus:border-pink-500"/>
-               </div>
-             </div>
-             <div className="flex justify-end gap-3 p-6 border-t border-pink-50 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50">
-                <button onClick={() => setIsGoalFormOpen(false)} className="px-5 py-2 text-sm font-bold text-slate-600 dark:text-slate-400">Hủy</button>
-                <button onClick={handleCreateGoal} className="px-5 py-2 bg-[#FE9EC7] dark:bg-blue-600 text-slate-900 dark:text-white text-sm font-bold rounded-xl hover:brightness-95 transition-all">Lưu Mục Tiêu</button>
-             </div>
-           </div>
-        </div>
-      )}
+      {/* Sân Chơi */}
+      <div 
+        ref={containerRef}
+        onClick={handleContainerClick}
+        className="flex-1 relative w-full bg-cover bg-bottom rounded-b-3xl overflow-hidden shadow-2xl border-x border-b border-rose-200 dark:border-rose-900/50 cursor-none select-none touch-none"
+        style={{ 
+          backgroundImage: "url('https://i.pinimg.com/736x/20/e9/cf/20e9cf219337614640886180cc5d1c34.jpg')", 
+          imageRendering: 'pixelated' 
+        }}
+      >
+        <div className="absolute inset-0 bg-black/10"></div>
 
-      {/* MODAL CHI TIẾT & CHỈNH SỬA GOAL */}
-      {selectedGoal && (
-        <div className="fixed inset-0 bg-slate-950/40 dark:bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in transition-colors">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl w-full max-w-5xl max-h-[90vh] overflow-hidden border border-[#FE9EC7]/50 dark:border-slate-700 flex flex-col transition-colors">
-            
-            <div className="p-6 border-b border-pink-100 dark:border-slate-800 flex justify-between items-start bg-white dark:bg-slate-900 z-10 transition-colors">
-              <div>
-                <div className="flex items-center gap-3 mb-2">
-                  <span className="px-2.5 py-1 bg-pink-100 dark:bg-indigo-500/20 text-pink-700 dark:text-indigo-300 text-xs font-bold uppercase rounded-md shadow-sm border border-pink-200 dark:border-indigo-500/30 transition-colors">{selectedGoal.area}</span>
-                  <span className="text-sm font-bold text-slate-500 dark:text-slate-400 transition-colors">Hạn chót: {selectedGoal.targetDate || 'Chưa đặt'}</span>
-                  <select 
-                     value={selectedGoal.status} 
-                     onChange={(e) => syncSelectedGoal({...selectedGoal, status: e.target.value as any})}
-                     className="ml-2 text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded px-2 py-1 outline-none cursor-pointer"
-                  >
-                     <option value="Active">Active</option>
-                     <option value="Completed">Completed</option>
-                     <option value="Archived">Archived</option>
-                  </select>
-                </div>
-                <h2 className="text-2xl font-black text-slate-800 dark:text-white transition-colors">{selectedGoal.title}</h2>
-              </div>
-              <div className="flex gap-2">
-                 <button onClick={() => { deleteGoal(selectedGoal.id); setSelectedGoal(null); }} className="p-2 bg-red-50 dark:bg-red-500/10 text-red-500 hover:bg-red-100 dark:hover:bg-red-500/20 rounded-xl transition-colors shadow-sm"><Trash2 size={20} /></button>
-                 <button onClick={() => setSelectedGoal(null)} className="p-2 bg-pink-50 dark:bg-slate-800 text-slate-500 hover:bg-pink-100 dark:hover:bg-slate-700 hover:text-slate-800 rounded-xl transition-colors shadow-sm"><X size={20} /></button>
-              </div>
-            </div>
+        {gameState === 'playing' && (
+          <div className="absolute top-6 right-6 bg-white/20 backdrop-blur-md border border-white/30 text-white font-black px-6 py-3 rounded-2xl text-3xl z-20 shadow-xl flex items-center gap-2">
+            🍅 {score}
+          </div>
+        )}
 
-            <div className="p-6 overflow-y-auto custom-scrollbar flex-1 grid grid-cols-1 md:grid-cols-2 gap-8">
-              
-              <div className="space-y-8">
-                {/* SKILLS SECTION */}
-                <section>
-                  <div className="flex justify-between items-center mb-4"><h3 className="text-sm font-black text-slate-800 dark:text-white flex items-center gap-2"><BrainCircuit size={18} className="text-pink-500 dark:text-blue-400"/> Mapping Kỹ Năng</h3></div>
-                  <div className="space-y-4">
-                    {selectedGoal.skills.map(skill => (
-                      <div key={skill.id} className="bg-white dark:bg-slate-800/40 border border-pink-100 dark:border-slate-700 rounded-2xl p-4 shadow-sm transition-colors">
-                        <div className="flex justify-between mb-2">
-                          <span className="font-bold text-sm text-slate-800 dark:text-white transition-colors">{skill.name}</span>
-                          <span className="text-xs font-black text-pink-600 dark:text-indigo-300 bg-pink-50 dark:bg-indigo-500/20 px-2 py-0.5 rounded border border-pink-100 dark:border-indigo-500/30">Mục tiêu: {skill.targetLevel}%</span>
-                        </div>
-                        <div className="relative pt-2">
-                          <input type="range" min="0" max="100" value={skill.currentLevel} onChange={(e) => { updateSkillLevel(selectedGoal.id, skill.id, parseInt(e.target.value)); setSelectedGoal(goals.find(g => g.id === selectedGoal.id) || selectedGoal); }} className="w-full h-2.5 bg-slate-100 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-[#FE9EC7] dark:accent-blue-500 shadow-inner"/>
-                          <div className="text-xs text-pink-500 dark:text-blue-400 font-black mt-2">Hiện tại: {skill.currentLevel}%</div>
-                        </div>
-                      </div>
-                    ))}
-                    
-                    {/* Add Skill Form */}
-                    <div className="flex gap-2 items-center bg-slate-50 dark:bg-slate-900 p-2 rounded-xl border border-slate-200 dark:border-slate-700">
-                       <input type="text" placeholder="Tên kỹ năng..." value={newSkill.name} onChange={e => setNewSkill({...newSkill, name: e.target.value})} className="flex-1 bg-transparent text-sm outline-none px-2 dark:text-white" />
-                       <input type="number" placeholder="Target %" min="1" max="100" value={newSkill.target} onChange={e => setNewSkill({...newSkill, target: parseInt(e.target.value) || 0})} className="w-20 bg-transparent text-sm outline-none px-2 border-l border-slate-200 dark:border-slate-700 dark:text-white" />
-                       <button onClick={() => { if(newSkill.name) { addSkill(selectedGoal.id, newSkill.name, newSkill.target); setNewSkill({name: '', target: 100}); } }} className="p-1.5 bg-[#FE9EC7] dark:bg-blue-600 text-slate-900 dark:text-white rounded-lg hover:brightness-95"><Plus size={16}/></button>
-                    </div>
-                  </div>
-                </section>
+        {items.map((t: GameItem) => (
+          <div 
+            key={t.id} 
+            className="absolute text-5xl z-10 filter drop-shadow-xl pointer-events-none"
+            style={{ left: `${t.x}%`, top: `${t.y}%`, transform: 'translateX(-50%)' }}
+          >
+            {t.type === 'bomb' ? '💣' : '🍅'}
+          </div>
+        ))}
 
-                {/* CONNECTED DATA SECTION */}
-                <section>
-                  <div className="flex justify-between items-center mb-4"><h3 className="text-sm font-black text-slate-800 dark:text-white flex items-center gap-2"><Link2 size={18} className="text-indigo-500 dark:text-indigo-400"/> Dữ liệu liên kết (LifeOS)</h3></div>
-                  <div className="space-y-2">
-                     {selectedGoal.connectedData.length === 0 ? (
-                        <p className="text-xs text-slate-500 bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl border border-dashed border-slate-200 dark:border-slate-700">Chưa có kết nối nào. (Hệ thống Data Integration sẽ gắn dữ liệu vào đây)</p>
-                     ) : (
-                        selectedGoal.connectedData.map(data => (
-                           <div key={data.id} className="flex items-center gap-3 p-3 rounded-xl bg-white dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 shadow-sm transition-colors">
-                              <div className="p-1.5 bg-slate-100 dark:bg-slate-700 rounded-md text-slate-600 dark:text-slate-300">
-                                 {data.source === 'student' && <GraduationCap size={16}/>}
-                                 {data.source === 'project' && <Briefcase size={16}/>}
-                                 {data.source !== 'student' && data.source !== 'project' && <Link2 size={16}/>}
-                              </div>
-                              <div>
-                                 <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase">{data.source}</p>
-                                 <p className="text-sm font-semibold text-slate-800 dark:text-white">{data.title}</p>
-                              </div>
-                           </div>
-                        ))
-                     )}
-                  </div>
-                </section>
-              </div>
-              
-              {/* PLAN STEPS SECTION */}
-              <div>
-                <div className="flex justify-between items-center mb-4"><h3 className="text-sm font-black text-slate-800 dark:text-white flex items-center gap-2"><TrendingUp size={18} className="text-emerald-500 dark:text-emerald-400"/> Lộ trình Hành động (Plan)</h3></div>
-                <div className="bg-white/60 dark:bg-slate-800/40 border border-pink-100 dark:border-slate-700 rounded-2xl p-3 shadow-sm space-y-2 transition-colors">
-                  {selectedGoal.planSteps.map((step) => (
-                    <div key={step.id} onClick={() => { togglePlanStep(selectedGoal.id, step.id); setSelectedGoal(goals.find(g => g.id === selectedGoal.id) || selectedGoal); }} className="group flex items-center gap-3 p-3 rounded-xl bg-white dark:bg-slate-800/60 border border-pink-50 dark:border-slate-700 hover:border-pink-300 dark:hover:border-slate-500 cursor-pointer transition-all shadow-sm">
-                      <button className={`flex-shrink-0 transition-colors ${step.isCompleted ? 'text-emerald-500' : 'text-slate-300 dark:text-slate-500 group-hover:text-emerald-400'}`}>
-                        {step.isCompleted ? <CheckCircle2 size={20} /> : <Circle size={20} />}
-                      </button>
-                      <span className={`text-sm font-bold transition-all ${step.isCompleted ? 'text-slate-400 dark:text-slate-500 line-through' : 'text-slate-700 dark:text-slate-300'}`}>{step.title}</span>
-                    </div>
-                  ))}
+        {gameState === 'playing' && (
+          <div 
+            ref={basketDivRef}
+            className="absolute bottom-6 text-7xl z-20 filter drop-shadow-2xl pointer-events-none"
+            style={{ left: '50%', transform: 'translateX(-50%)' }}
+          >
+            🧺
+          </div>
+        )}
 
-                  {/* Add Plan Step Form */}
-                  <div className="flex gap-2 items-center bg-slate-50 dark:bg-slate-900 p-2 rounded-xl mt-4 border border-slate-200 dark:border-slate-700">
-                     <input type="text" placeholder="Thêm bước hành động..." value={newPlan} onChange={e => setNewPlan(e.target.value)} onKeyDown={(e) => { if(e.key === 'Enter' && newPlan) { addPlanStep(selectedGoal.id, newPlan); setNewPlan(''); } }} className="flex-1 bg-transparent text-sm outline-none px-2 dark:text-white" />
-                     <button onClick={() => { if(newPlan) { addPlanStep(selectedGoal.id, newPlan); setNewPlan(''); } }} className="p-1.5 bg-emerald-500 text-white rounded-lg hover:brightness-95"><Plus size={16}/></button>
+        {gameState !== 'playing' && (
+          <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+            <div className="bg-white/10 backdrop-blur-xl border border-white/20 p-10 rounded-[3rem] text-center max-w-sm w-full shadow-2xl animate-in zoom-in-95">
+              {gameState === 'gameover' ? (
+                <div className="mb-8">
+                  <div className="text-7xl mb-4 animate-bounce">🏆</div>
+                  <h3 className="text-3xl font-black text-white mb-2 tracking-tight">Hết Giờ!</h3>
+                  <p className="text-slate-200 font-medium mb-4">Bạn đã kiếm được <strong className="text-rose-400 text-2xl">{score}</strong> Xu.</p>
+                  <div className="bg-emerald-500/20 border border-emerald-500/50 text-emerald-400 font-black py-3 rounded-2xl">
+                    + {score} Xu vào ví!
                   </div>
                 </div>
-              </div>
-
+              ) : (
+                <div className="mb-8">
+                  <div className="text-7xl mb-4">🍅</div>
+                  <h3 className="text-2xl font-black text-white mb-2">Sẵn sàng chưa?</h3>
+                  <p className="text-slate-300 text-sm">Hứng 🍅 (+1) và Né 💣 (-3). Bấm bắt đầu để khóa chuột vào game.</p>
+                </div>
+              )}
+              
+              <button 
+                onClick={startGame}
+                disabled={playsLeft <= 0}
+                className="w-full bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-400 hover:to-pink-400 text-white font-black px-8 py-4 rounded-2xl text-lg shadow-lg shadow-rose-500/30 transition-transform hover:scale-105 disabled:opacity-50 disabled:hover:scale-100 flex items-center justify-center gap-2"
+              >
+                <Play size={24} className="fill-current"/> 
+                {gameState === 'gameover' ? 'Chơi Lại' : 'Bắt Đầu Chơi'}
+              </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

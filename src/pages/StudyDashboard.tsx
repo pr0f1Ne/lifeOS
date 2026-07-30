@@ -9,19 +9,37 @@ import {
 // ==========================================
 // 1. TYPE DEFINITIONS & HELPERS
 // ==========================================
-type Course = { id: string; name: string; code: string; instructor: string; credits: number; semester: string; progress: number; grade: string; attendance: number; studyHours: number; color: string; status: 'Active' | 'Archived'; };
+type Course = { 
+  id: string; name: string; code: string; instructor: string; 
+  credits: number; semester: string; progress: number; 
+  score10: number | null; grade: string; 
+  attendance: number; studyHours: number; color: string; status: 'Active' | 'Archived'; 
+};
 type Assignment = { id: string; title: string; courseId: string; priority: 'High' | 'Medium' | 'Low'; deadline: string; status: 'Not Started' | 'In Progress' | 'Completed' | 'Overdue'; prevStatus?: 'Not Started' | 'In Progress' | 'Overdue'; estimatedTime: string; };
 type Exam = { id: string; title: string; courseId: string; date: string; type: 'Quiz' | 'Midterm' | 'Final' | 'Certification'; weight: number; prepProgress: number; };
-type ScheduleItem = { id: string; title: string; time: string; type: 'Class' | 'Study' | 'Exam'; color: string; };
-type Note = { id: string; title: string; courseId: string; date: string; tags: string[]; };
+type ScheduleItem = { id: string; title: string; time: string; color: string; };
+type Note = { id: string; title: string; content: string; courseId: string; date: string; tags: string[]; };
+
+const convertScore10ToGrade = (score: number) => {
+  if (score >= 9.0) return { grade: 'A+', gpa: 4.0 };
+  if (score >= 8.5) return { grade: 'A', gpa: 4.0 };
+  if (score >= 8.0) return { grade: 'A-', gpa: 3.7 };
+  if (score >= 7.5) return { grade: 'B+', gpa: 3.3 };
+  if (score >= 7.0) return { grade: 'B', gpa: 3.0 };
+  if (score >= 6.5) return { grade: 'B-', gpa: 2.7 };
+  if (score >= 6.0) return { grade: 'C+', gpa: 2.3 };
+  if (score >= 5.5) return { grade: 'C', gpa: 2.0 };
+  if (score >= 5.0) return { grade: 'C-', gpa: 1.7 };
+  if (score >= 4.0) return { grade: 'D+', gpa: 1.3 };
+  return { grade: 'F', gpa: 0.0 };
+};
+
+const gradeScale: Record<string, number> = {
+  'A+': 4.0, 'A': 4.0, 'A-': 3.7, 'B+': 3.3, 'B': 3.0, 'B-': 2.7,
+  'C+': 2.3, 'C': 2.0, 'C-': 1.7, 'D+': 1.3, 'D': 1.0, 'F': 0
+};
 
 const calculateGPA = (coursesList: Course[]) => {
-  const gradeScale: Record<string, number> = {
-    'A+': 4.0, 'A': 4.0, 'A-': 3.7,
-    'B+': 3.3, 'B': 3.0, 'B-': 2.7,
-    'C+': 2.3, 'C': 2.0, 'C-': 1.7,
-    'D+': 1.3, 'D': 1.0, 'F': 0
-  };
   let totalCredits = 0;
   let totalPoints = 0;
   
@@ -40,55 +58,83 @@ const calculateGPA = (coursesList: Course[]) => {
 // ==========================================
 function useStudyData() {
   const [courses, setCourses] = useState<Course[]>([
-    { id: 'c1', name: 'Macroeconomics', code: 'ECO102', instructor: 'Dr. Smith', credits: 3, semester: 'Fall 2026', progress: 65, grade: 'A', attendance: 95, studyHours: 12, color: 'bg-emerald-500', status: 'Active' },
-    { id: 'c2', name: 'Digital Marketing', code: 'MKT301', instructor: 'Prof. Davis', credits: 4, semester: 'Fall 2026', progress: 40, grade: 'B+', attendance: 90, studyHours: 8, color: 'bg-blue-500', status: 'Active' },
-    { id: 'c3', name: 'Data Statistics', code: 'STA201', instructor: 'Dr. Alan', credits: 3, semester: 'Fall 2026', progress: 80, grade: 'A-', attendance: 100, studyHours: 15, color: 'bg-purple-500', status: 'Active' },
-    { id: 'c4', name: 'Microeconomics', code: 'ECO101', instructor: 'Dr. Smith', credits: 3, semester: 'Spring 2026', progress: 100, grade: 'A', attendance: 92, studyHours: 42, color: 'bg-emerald-500', status: 'Archived' },
-    { id: 'c5', name: 'Principles of Marketing', code: 'MKT201', instructor: 'Prof. Lee', credits: 3, semester: 'Spring 2026', progress: 100, grade: 'B', attendance: 85, studyHours: 30, color: 'bg-blue-500', status: 'Archived' },
-    { id: 'c6', name: 'Academic Writing', code: 'ENG102', instructor: 'Dr. White', credits: 2, semester: 'Spring 2026', progress: 100, grade: 'A-', attendance: 98, studyHours: 25, color: 'bg-rose-500', status: 'Archived' },
-    { id: 'c7', name: 'Calculus I', code: 'MAT101', instructor: 'Dr. Brown', credits: 4, semester: 'Fall 2025', progress: 100, grade: 'C+', attendance: 95, studyHours: 50, color: 'bg-amber-500', status: 'Archived' },
-    { id: 'c8', name: 'Intro to Programming', code: 'CS101', instructor: 'Prof. Black', credits: 3, semester: 'Fall 2025', progress: 100, grade: 'A', attendance: 100, studyHours: 60, color: 'bg-indigo-500', status: 'Archived' },
-    { id: 'c9', name: 'Business Ethics', code: 'BUS101', instructor: 'Dr. Clark', credits: 2, semester: 'Fall 2025', progress: 100, grade: 'B+', attendance: 88, studyHours: 20, color: 'bg-teal-500', status: 'Archived' },
-    { id: 'c10', name: 'General Psychology', code: 'PSY101', instructor: 'Dr. Miller', credits: 3, semester: 'Spring 2025', progress: 100, grade: 'A', attendance: 96, studyHours: 35, color: 'bg-pink-500', status: 'Archived' },
-    { id: 'c11', name: 'World History', code: 'HIS101', instructor: 'Prof. Adams', credits: 3, semester: 'Spring 2025', progress: 100, grade: 'B-', attendance: 80, studyHours: 28, color: 'bg-orange-500', status: 'Archived' },
+    { id: 'c25', name: 'Digital Marketing', code: 'MKT301', instructor: 'Prof. Davis', credits: 4, semester: 'Jan 27', progress: 40, score10: 8.3, grade: 'A-', attendance: 90, studyHours: 8, color: 'bg-blue-500', status: 'Active' },
+    { id: 'c26', name: 'Data Statistics', code: 'STA201', instructor: 'Dr. Alan', credits: 3, semester: 'Jan 27', progress: 80, score10: 8.8, grade: 'A', attendance: 100, studyHours: 15, color: 'bg-purple-500', status: 'Active' },
+    { id: 'c27', name: 'Machine Learning', code: 'CS501', instructor: 'Dr. Ng', credits: 4, semester: 'Jan 27', progress: 50, score10: null, grade: 'N/A', attendance: 95, studyHours: 20, color: 'bg-emerald-600', status: 'Active' },
+    { id: 'c28', name: 'Network Security', code: 'CS502', instructor: 'Prof. Rivest', credits: 3, semester: 'Jan 27', progress: 30, score10: null, grade: 'N/A', attendance: 100, studyHours: 10, color: 'bg-rose-600', status: 'Active' },
+
+    { id: 'c21', name: 'Macroeconomics', code: 'ECO102', instructor: 'Dr. Keynes', credits: 3, semester: 'Jun 26', progress: 100, score10: 8.7, grade: 'A', attendance: 92, studyHours: 35, color: 'bg-emerald-500', status: 'Archived' },
+    { id: 'c22', name: 'Principles of Marketing', code: 'MKT201', instructor: 'Prof. Lee', credits: 3, semester: 'Jun 26', progress: 100, score10: 7.3, grade: 'B', attendance: 85, studyHours: 30, color: 'bg-blue-500', status: 'Archived' },
+    { id: 'c23', name: 'Academic Writing', code: 'ENG102', instructor: 'Dr. White', credits: 2, semester: 'Jun 26', progress: 100, score10: 8.1, grade: 'A-', attendance: 98, studyHours: 25, color: 'bg-rose-500', status: 'Archived' },
+    { id: 'c24', name: 'Operating Systems', code: 'CS401', instructor: 'Dr. Torvalds', credits: 4, semester: 'Jun 26', progress: 100, score10: 6.5, grade: 'B-', attendance: 80, studyHours: 55, color: 'bg-purple-500', status: 'Archived' },
+
+    { id: 'c17', name: 'Intro to Programming', code: 'CS101', instructor: 'Prof. Black', credits: 3, semester: 'Jan 26', progress: 100, score10: 9.1, grade: 'A+', attendance: 100, studyHours: 60, color: 'bg-indigo-500', status: 'Archived' },
+    { id: 'c18', name: 'Microeconomics', code: 'ECO101', instructor: 'Dr. Smith', credits: 3, semester: 'Jan 26', progress: 100, score10: 8.4, grade: 'A-', attendance: 90, studyHours: 30, color: 'bg-amber-600', status: 'Archived' },
+    { id: 'c19', name: 'Database Systems', code: 'CS301', instructor: 'Dr. Codd', credits: 4, semester: 'Jan 26', progress: 100, score10: 7.6, grade: 'B+', attendance: 85, studyHours: 50, color: 'bg-blue-400', status: 'Archived' },
+    { id: 'c20', name: 'Software Eng', code: 'CS302', instructor: 'Prof. Brooks', credits: 3, semester: 'Jan 26', progress: 100, score10: 8.0, grade: 'A-', attendance: 95, studyHours: 45, color: 'bg-rose-400', status: 'Archived' },
+
+    { id: 'c13', name: 'Business Ethics', code: 'BUS101', instructor: 'Dr. Clark', credits: 2, semester: 'Jun 25', progress: 100, score10: 7.9, grade: 'B+', attendance: 88, studyHours: 20, color: 'bg-teal-500', status: 'Archived' },
+    { id: 'c14', name: 'Linear Algebra', code: 'MAT201', instructor: 'Dr. Nash', credits: 3, semester: 'Jun 25', progress: 100, score10: 8.5, grade: 'A', attendance: 95, studyHours: 42, color: 'bg-emerald-600', status: 'Archived' },
+    { id: 'c15', name: 'Algorithms', code: 'CS202', instructor: 'Prof. Knuth', credits: 4, semester: 'Jun 25', progress: 100, score10: 7.1, grade: 'B', attendance: 85, studyHours: 60, color: 'bg-indigo-600', status: 'Archived' },
+    { id: 'c16', name: 'Statistics', code: 'STA101', instructor: 'Dr. Fisher', credits: 3, semester: 'Jun 25', progress: 100, score10: 6.9, grade: 'B-', attendance: 92, studyHours: 35, color: 'bg-purple-600', status: 'Archived' },
+
+    { id: 'c9', name: 'General Psychology', code: 'PSY101', instructor: 'Dr. Miller', credits: 3, semester: 'Jan 25', progress: 100, score10: 8.6, grade: 'A', attendance: 96, studyHours: 35, color: 'bg-pink-500', status: 'Archived' },
+    { id: 'c10', name: 'Calculus II', code: 'MAT102', instructor: 'Dr. Gauss', credits: 4, semester: 'Jan 25', progress: 100, score10: 5.8, grade: 'C', attendance: 75, studyHours: 50, color: 'bg-red-500', status: 'Archived' },
+    { id: 'c11', name: 'Data Structures', code: 'CS201', instructor: 'Prof. Dijkstra', credits: 4, semester: 'Jan 25', progress: 100, score10: 8.1, grade: 'A-', attendance: 90, studyHours: 55, color: 'bg-blue-600', status: 'Archived' },
+    { id: 'c12', name: 'Chemistry I', code: 'CHE101', instructor: 'Dr. Curie', credits: 3, semester: 'Jan 25', progress: 100, score10: 7.4, grade: 'B', attendance: 82, studyHours: 30, color: 'bg-yellow-500', status: 'Archived' },
+
+    { id: 'c5', name: 'World History', code: 'HIS101', instructor: 'Prof. Adams', credits: 3, semester: 'Jun 24', progress: 100, score10: 7.2, grade: 'B', attendance: 80, studyHours: 28, color: 'bg-orange-500', status: 'Archived' },
+    { id: 'c6', name: 'Calculus I', code: 'MAT101', instructor: 'Dr. Gauss', credits: 4, semester: 'Jun 24', progress: 100, score10: 6.2, grade: 'C+', attendance: 85, studyHours: 40, color: 'bg-purple-500', status: 'Archived' },
+    { id: 'c7', name: 'Intro to CS', code: 'CS100', instructor: 'Dr. Turing', credits: 3, semester: 'Jun 24', progress: 100, score10: 8.8, grade: 'A', attendance: 92, studyHours: 45, color: 'bg-indigo-500', status: 'Archived' },
+    { id: 'c8', name: 'Physics I', code: 'PHY101', instructor: 'Dr. Bohr', credits: 4, semester: 'Jun 24', progress: 100, score10: 7.8, grade: 'B+', attendance: 88, studyHours: 38, color: 'bg-teal-500', status: 'Archived' },
+
+    { id: 'c1', name: 'Intro to Philosophy', code: 'PHI101', instructor: 'Dr. Kant', credits: 3, semester: 'Jan 24', progress: 100, score10: 8.2, grade: 'A-', attendance: 85, studyHours: 22, color: 'bg-emerald-500', status: 'Archived' },
+    { id: 'c2', name: 'Basic Math', code: 'MAT100', instructor: 'Dr. Euler', credits: 4, semester: 'Jan 24', progress: 100, score10: 7.6, grade: 'B+', attendance: 90, studyHours: 35, color: 'bg-blue-500', status: 'Archived' },
+    { id: 'c3', name: 'English Comp', code: 'ENG101', instructor: 'Prof. Poe', credits: 3, semester: 'Jan 24', progress: 100, score10: 6.8, grade: 'B-', attendance: 95, studyHours: 20, color: 'bg-rose-500', status: 'Archived' },
+    { id: 'c4', name: 'Physical Edu I', code: 'PE101', instructor: 'Coach Jim', credits: 1, semester: 'Jan 24', progress: 100, score10: 9.5, grade: 'A+', attendance: 100, studyHours: 5, color: 'bg-amber-500', status: 'Archived' },
   ]);
 
   const [assignments, setAssignments] = useState<Assignment[]>([
-    { id: 'a1', title: 'Marketing Report', courseId: 'c2', priority: 'High', deadline: '2026-07-27', status: 'In Progress', estimatedTime: '4h' },
-    { id: 'a2', title: 'Statistics Assignment 3', courseId: 'c3', priority: 'Medium', deadline: '2026-07-26', status: 'Not Started', estimatedTime: '2h' },
-    { id: 'a3', title: 'Economics Presentation', courseId: 'c1', priority: 'High', deadline: '2026-08-02', status: 'Not Started', estimatedTime: '5h' },
+    { id: 'a1', title: 'Marketing Report', courseId: 'c25', priority: 'High', deadline: '2026-07-27', status: 'In Progress', estimatedTime: '4h' },
+    { id: 'a2', title: 'Statistics Assignment 3', courseId: 'c26', priority: 'Medium', deadline: '2026-07-26', status: 'Not Started', estimatedTime: '2h' },
   ]);
 
-  const [notes, setNotes] = useState<Note[]>([]);
+  const [notes, setNotes] = useState<Note[]>([
+    { id: 'n1', title: 'Chapter 1 Notes', content: 'Understand the basic concepts of marketing segmentation.', courseId: 'c25', date: '2026-07-01', tags: ['marketing', 'exam'] }
+  ]);
 
   const [exams] = useState<Exam[]>([
-    { id: 'e1', title: 'Midterm Exam', courseId: 'c1', date: '2026-08-10', type: 'Midterm', weight: 30, prepProgress: 45 },
+    { id: 'e1', title: 'Midterm Exam', courseId: 'c25', date: '2026-08-10', type: 'Midterm', weight: 30, prepProgress: 45 },
   ]);
 
-  const [todaysSchedule] = useState<ScheduleItem[]>([
-    { id: 's1', title: 'Economics Lecture', time: '08:00 AM', type: 'Class', color: 'bg-emerald-500' },
-    { id: 's2', title: 'Marketing Workshop', time: '10:00 AM', type: 'Class', color: 'bg-blue-500' },
-    { id: 's3', title: 'Self Study - Statistics', time: '14:00 PM', type: 'Study', color: 'bg-purple-500' },
+  const [todaysSchedule, setTodaysSchedule] = useState<ScheduleItem[]>([
+    { id: 's1', title: 'Economics Lecture', time: '08:00 AM', color: 'bg-emerald-500' },
+    { id: 's2', title: 'Marketing Workshop', time: '10:00 AM', color: 'bg-blue-500' },
+    { id: 's3', title: 'Self Study - Statistics', time: '02:00 PM', color: 'bg-purple-500' },
   ]);
 
-  const [totalStudyHours, setTotalStudyHours] = useState(18);
   const [weeklyChartData, setWeeklyChartData] = useState([
-    { d: 'M', v: 40 }, { d: 'T', v: 70 }, { d: 'W', v: 30 }, 
-    { d: 'T', v: 90 }, { d: 'F', v: 50 }, { d: 'S', v: 80 }, { d: 'S', v: 20 }
+    { d: 'Monday', v: 40 }, { d: 'Tuesday', v: 70 }, { d: 'Wednesday', v: 30 }, 
+    { d: 'Thursday', v: 90 }, { d: 'Friday', v: 50 }, { d: 'Saturday', v: 80 }, { d: 'Sunday', v: 20 }
   ]);
 
   const cumulativeGPA = useMemo(() => calculateGPA(courses), [courses]);
+  
+  // Tính tổng số giờ học dựa vào data của khóa học
+  const totalStudyHours = useMemo(() => {
+    return courses.reduce((sum, c) => sum + (c.studyHours || 0), 0);
+  }, [courses]);
 
   const kpis = {
     gpa: { current: cumulativeGPA, max: 4.00 },
+    activeCourses: courses.filter(c => c.status === 'Active').length,
     upcomingDeadlines: assignments.filter(a => a.status !== 'Completed').length,
-    assignmentsRatio: { completed: assignments.filter(a => a.status === 'Completed').length, total: assignments.length + 20 },
-    attendance: 94
+    assignmentsRatio: { completed: assignments.filter(a => a.status === 'Completed').length, total: assignments.length },
   };
 
   return { 
-    courses, setCourses, assignments, setAssignments, exams, notes, setNotes, todaysSchedule, 
-    kpis, totalStudyHours, setTotalStudyHours, weeklyChartData, setWeeklyChartData 
+    courses, setCourses, assignments, setAssignments, exams, notes, setNotes, todaysSchedule, setTodaysSchedule,
+    kpis, totalStudyHours, weeklyChartData, setWeeklyChartData 
   };
 }
 
@@ -100,7 +146,10 @@ export default function StudyDashboard() {
   const [activeTab, setActiveTab] = useState<'dashboard' | 'courses' | 'assignments' | 'sessions' | 'notes'>('dashboard');
   
   // Semester State
-  const [currentSemester, setCurrentSemester] = useState('Fall 2026');
+  const [currentSemester, setCurrentSemester] = useState('Jan 27');
+
+  // Xác định index ngày hiện tại cho Bar Chart (Thứ 2 = 0, Chủ nhật = 6)
+  const todayIndex = useMemo(() => (new Date().getDay() + 6) % 7, []);
 
   // Lấy danh sách các kỳ học đã có
   const semestersList = useMemo(() => {
@@ -116,6 +165,51 @@ export default function StudyDashboard() {
     return data.courses.filter(c => c.semester === currentSemester);
   }, [data.courses, currentSemester]);
 
+  const currentSemesterStudyHours = useMemo(() => {
+    return currentSemesterCourses.reduce((sum, c) => sum + (c.studyHours || 0), 0);
+  }, [currentSemesterCourses]);
+  // Logic tự động tính toán GPA của các học kỳ để vẽ biểu đồ
+  const gpaTrend = useMemo(() => {
+    const sems = ['Jan 24', 'Jun 24', 'Jan 25', 'Jun 25', 'Jan 26', 'Jun 26', 'Jan 27'];
+    let lastValidGpa = 0;
+    
+    return sems.map((sem, index) => {
+       const semCourses = data.courses.filter(c => c.semester === sem);
+       let gpa = parseFloat(calculateGPA(semCourses));
+       
+       if (isNaN(gpa) || gpa === 0) {
+           gpa = lastValidGpa; 
+       } else {
+           lastValidGpa = gpa;
+       }
+
+       const x = (index / (sems.length - 1)) * 100;
+       const safeGpa = Math.max(2.0, Math.min(4.0, gpa));
+       const y = 90 - ((safeGpa - 2.0) / 2.0) * 80;
+
+       return { sem, displaySem: sem, gpa, x, y };
+    });
+  }, [data.courses]);
+
+  // Mô phỏng AI Gemini phân tích dựa trên Data của người dùng
+  const aiInsights = useMemo(() => {
+    const insights = [];
+    const upcoming = data.assignments.filter(a => a.status !== 'Completed').length;
+    const gpa = data.kpis.gpa.current;
+
+    insights.push(`✨ Gemini AI: GPA hiện tại của bạn đạt ${gpa}/4.00, xu hướng đang rất tích cực. Hãy duy trì lịch học ổn định nhé!`);
+    
+    if (upcoming > 0) {
+      insights.push(`📊 Phân tích: Bạn đang có ${upcoming} bài tập chưa hoàn thành. AI khuyên bạn nên phân bổ 40% study time hôm nay cho môn có priority High sớm nhất.`);
+    } else {
+      insights.push(`📊 Phân tích: Bạn đã hoàn thành xuất sắc các bài tập tuần này. Đây là thời điểm tuyệt vời để tự học (Self-Study) các kỹ năng mở rộng.`);
+    }
+
+    insights.push(`🚀 Gợi ý: Biểu đồ cho thấy bạn thường học rất ít vào cuối tuần. Hãy thử học nhẹ nhàng 1-2 tiếng vào Chủ Nhật để kiến thức không bị "nguội".`);
+
+    return insights;
+  }, [data.assignments, data.kpis.gpa.current]);
+
   // Timer & Session State
   const [isTimerActive, setIsTimerActive] = useState(false);
   const [timerSeconds, setTimerSeconds] = useState(0);
@@ -126,10 +220,14 @@ export default function StudyDashboard() {
   const [showSemesterModal, setShowSemesterModal] = useState(false);
   const [showCourseModal, setShowCourseModal] = useState(false);
   const [showTaskModal, setShowTaskModal] = useState(false);
-  const [, setShowNoteModal] = useState(false);
+  const [showScheduleModal, setShowScheduleModal] = useState(false);
+  const [showNoteModal, setShowNoteModal] = useState(false);
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
-  const [, setEditingTask] = useState<Assignment | null>(null);
+  
+  const [editingTask, setEditingTask] = useState<Assignment | null>(null);
+  const [editingNote, setEditingNote] = useState<Note | null>(null);
+
   const [activeCourseDropdown, setActiveCourseDropdown] = useState<string | null>(null);
   const [editingCourse, setEditingCourse] = useState<Course | null>(null);
   const [taskFilter, setTaskFilter] = useState({ priority: 'All', status: 'All' });
@@ -166,10 +264,12 @@ export default function StudyDashboard() {
     if (timerSeconds === 0) return alert("Session chưa bắt đầu!");
 
     const hoursEarned = Number((timerSeconds / 3600).toFixed(2));
+    
+    // Cập nhật studyHours cho môn học
     data.setCourses(prev => prev.map(course => 
       course.id === selectedCourseId ? { ...course, studyHours: course.studyHours + hoursEarned } : course
     ));
-    data.setTotalStudyHours(prev => prev + hoursEarned);
+    
     data.setWeeklyChartData(prev => {
       const newData = [...prev];
       newData[5].v = Math.min(100, newData[5].v + (hoursEarned * 10)); 
@@ -242,27 +342,33 @@ export default function StudyDashboard() {
           {/* TAB 1: DASHBOARD OVERVIEW */}
           {activeTab === 'dashboard' && (
             <div className="space-y-6 animate-in fade-in zoom-in-95 duration-300">
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-                <SummaryCard title="Cumulative GPA" value={`${data.kpis.gpa.current}`} sub="/ 4.00" icon={<Target className="text-pink-500 dark:text-blue-400"/>} trend="+0.12" />
-                <SummaryCard title="Study Hours" value={`${data.totalStudyHours.toFixed(2)}h`} sub="This Week" icon={<Clock className="text-emerald-500 dark:text-emerald-400"/>} trend="+18%" />
-                <SummaryCard title="Active Courses" value={`${currentSemesterCourses.length}`} icon={<BookOpen className="text-purple-500 dark:text-purple-400"/>} />
-                <SummaryCard title="Deadlines" value={`${data.kpis.upcomingDeadlines}`} icon={<AlertTriangle className="text-rose-500 dark:text-rose-400"/>} />
-                <SummaryCard title="Assignments" value={`${data.kpis.assignmentsRatio.completed}`} icon={<CheckCircle className="text-amber-500 dark:text-amber-400"/>} />
-                <SummaryCard title="Attendance" value={`${data.kpis.attendance}%`} icon={<BarChart3 className="text-teal-500 dark:text-teal-400"/>} />
+              {/* Thống kê đồng bộ động */}
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+                <SummaryCard title="Cumulative GPA" value={`${data.kpis.gpa.current}`} sub="/ 4.00" icon={<Target className="text-pink-500 dark:text-blue-400"/>} />
+                <SummaryCard title="Total Study Hours" value={`${currentSemesterStudyHours.toFixed(2)}h`} sub="Current Semester" icon={<Clock className="text-emerald-500 dark:text-emerald-400"/>} />
+                <SummaryCard title="Active Courses" value={`${data.kpis.activeCourses}`} icon={<BookOpen className="text-purple-500 dark:text-purple-400"/>} />
+                <SummaryCard title="Pending Deadlines" value={`${data.kpis.upcomingDeadlines}`} icon={<AlertTriangle className="text-rose-500 dark:text-rose-400"/>} />
+                <SummaryCard title="Completed Assignments" value={`${data.kpis.assignmentsRatio.completed}`} icon={<CheckCircle className="text-amber-500 dark:text-amber-400"/>} />
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="lg:col-span-1 bg-white/80 dark:bg-slate-900/60 border border-[#FE9EC7]/50 dark:border-slate-800 shadow-sm dark:shadow-none transition-colors rounded-2xl p-5 flex flex-col">
+                <div className="lg:col-span-1 bg-white/80 dark:bg-slate-900/60 border border-[#FE9EC7]/50 dark:border-slate-800 shadow-sm dark:shadow-none transition-colors rounded-2xl p-5 flex flex-col h-full max-h-[500px]">
                   <div className="flex justify-between items-center mb-6">
                     <h3 className="text-lg font-bold text-slate-800 dark:text-white flex items-center gap-2 transition-colors"><Calendar size={20} className="text-pink-500 dark:text-blue-400"/> Today's Schedule</h3>
+                     <button onClick={() => setShowScheduleModal(true)} className="bg-gradient-to-r from-[#FE9EC7] to-pink-400 dark:from-blue-600 dark:to-indigo-600 hover:brightness-105 text-white px-3 py-1.5 rounded-lg font-bold text-xs flex items-center justify-center gap-1 transition-all shadow-sm">
+                      <Plus size={14} className="fill-current"/> Add
+                    </button>
                   </div>
-                  <div className="flex-1 relative pl-4 border-l-2 border-pink-200 dark:border-slate-800 space-y-6 transition-colors">
-                    {data.todaysSchedule.length > 0 ? data.todaysSchedule.map((item) => (
+                  <div className="flex-1 relative pl-4 border-l-2 border-pink-200 dark:border-slate-800 space-y-6 transition-colors overflow-y-auto custom-scrollbar pr-2 pb-4">
+                    {data.todaysSchedule.length > 0 ? data.todaysSchedule.sort((a,b) => {
+                         const timeA = new Date('1970/01/01 ' + a.time);
+                         const timeB = new Date('1970/01/01 ' + b.time);
+                         return timeA.getTime() - timeB.getTime();
+                    }).map((item) => (
                       <div key={item.id} className="relative">
                         <div className={`absolute -left-[21px] top-1 w-3 h-3 rounded-full ${item.color} ring-4 ring-white dark:ring-slate-900 transition-colors`}></div>
                         <p className="text-xs font-bold text-slate-500 dark:text-slate-400">{item.time}</p>
                         <h4 className="text-sm font-bold text-slate-800 dark:text-white mt-1 transition-colors">{item.title}</h4>
-                        <span className="text-[10px] uppercase font-bold text-slate-500 mt-1 block">{item.type}</span>
                       </div>
                     )) : <EmptyState message="No schedule for today." icon={<Calendar size={32}/>} />}
                   </div>
@@ -278,9 +384,9 @@ export default function StudyDashboard() {
                       <BrainCircuit size={16}/> Academic Insights
                     </h3>
                     <ul className="space-y-3 relative z-10">
-                      <InsightItem text="Your study hours increased by 18% this week." />
-                      <InsightItem text="You have spent most of your study time on Economics." />
-                      <InsightItem text="Your current GPA is showing a positive upward trend." />
+                      {aiInsights.map((text, idx) => (
+                        <InsightItem key={idx} text={text} />
+                      ))}
                     </ul>
                   </div>
 
@@ -309,14 +415,14 @@ export default function StudyDashboard() {
 
                 <div className="lg:col-span-1 space-y-6 flex flex-col">
                   <div className="bg-white/80 dark:bg-slate-900/60 border border-[#FE9EC7]/50 dark:border-slate-800 shadow-sm dark:shadow-none transition-colors rounded-2xl p-5 flex-1 flex flex-col">
-                    <h3 className="text-sm font-bold text-slate-600 dark:text-slate-300 mb-4 flex justify-between transition-colors">Weekly Study Hours <span className="text-emerald-500 dark:text-emerald-400">Total: {data.totalStudyHours.toFixed(2)}h</span></h3>
+                    <h3 className="text-sm font-bold text-slate-600 dark:text-slate-300 mb-4 flex justify-between transition-colors">Weekly Study Hours <span className="text-emerald-500 dark:text-emerald-400">Total: {currentSemesterStudyHours.toFixed(2)}h</span></h3>
                     <div className="flex-1 flex items-end justify-between gap-2 mt-4 pb-2 border-b border-pink-200 dark:border-slate-800 transition-colors">
                       {data.weeklyChartData.map((day, idx) => (
                         <div key={idx} className="flex flex-col items-center gap-2 w-full group">
                           <div className="w-full bg-pink-100 dark:bg-slate-800 rounded-t-md h-32 relative overflow-hidden flex items-end transition-colors">
-                            <div className={`w-full hover:brightness-110 transition-all ${idx === 5 ? 'bg-emerald-400 dark:bg-emerald-500' : 'bg-pink-400 dark:bg-blue-500'}`} style={{ height: `${day.v}%` }}></div>
+                            <div className={`w-full hover:brightness-110 transition-all ${idx === todayIndex ? 'bg-emerald-400 dark:bg-emerald-500' : 'bg-blue-400 dark:bg-blue-500'}`} style={{ height: `${day.v}%` }}></div>
                           </div>
-                          <span className="text-xs font-bold text-slate-500">{day.d}</span>
+                          <span className="text-xs font-bold text-slate-500">{day.d.substring(0, 3)}</span>
                         </div>
                       ))}
                     </div>
@@ -324,19 +430,62 @@ export default function StudyDashboard() {
 
                   <div className="bg-white/80 dark:bg-slate-900/60 border border-[#FE9EC7]/50 dark:border-slate-800 shadow-sm dark:shadow-none transition-colors rounded-2xl p-5 flex-1 flex flex-col justify-between">
                     <h3 className="text-sm font-bold text-slate-600 dark:text-slate-300 mb-4 transition-colors">GPA Progress</h3>
-                    <div className="relative h-24 mt-4 border-l border-b border-pink-200 dark:border-slate-700 transition-colors">
-                      <svg className="absolute inset-0 h-full w-full" preserveAspectRatio="none">
-                        <polyline points="0,80 50,70 100,50 150,30 200,20" fill="none" stroke="#f472b6" strokeWidth="3" vectorEffect="non-scaling-stroke" className="dark:stroke-[#3b82f6] transition-colors" />
-                        <circle cx="0" cy="80" r="4" fill="#f472b6" className="dark:fill-[#3b82f6] transition-colors"/>
-                        <circle cx="50" cy="70" r="4" fill="#f472b6" className="dark:fill-[#3b82f6] transition-colors"/>
-                        <circle cx="100" cy="50" r="4" fill="#f472b6" className="dark:fill-[#3b82f6] transition-colors"/>
-                        <circle cx="150" cy="30" r="4" fill="#f472b6" className="dark:fill-[#3b82f6] transition-colors"/>
-                        <circle cx="200" cy="20" r="4" fill="#f472b6" className="dark:fill-[#3b82f6] transition-colors"/>
-                      </svg>
+                    
+                    <div className="overflow-x-auto custom-scrollbar pb-2 -mx-2 px-2">
+                      <div className="min-w-[450px]">
+                        <div className="relative h-28 mt-2 border-l border-b border-pink-200 dark:border-slate-700 transition-colors pt-4">
+                          <svg className="absolute inset-0 h-full w-full overflow-visible">
+                            {gpaTrend.map((d, i) => {
+                              if (i === 0) return null;
+                              const prev = gpaTrend[i - 1];
+                              return (
+                                <line 
+                                  key={`line-${i}`}
+                                  x1={`${prev.x}%`} 
+                                  y1={`${prev.y}%`}
+                                  x2={`${d.x}%`} 
+                                  y2={`${d.y}%`}
+                                  stroke="#f472b6" 
+                                  strokeWidth="3" 
+                                  className="dark:stroke-[#3b82f6] transition-colors"
+                                />
+                              );
+                            })}
+                            
+                            {gpaTrend.map((d, i) => (
+                              <g key={`point-${i}`}>
+                                <circle 
+                                  cx={`${d.x}%`} 
+                                  cy={`${d.y}%`} 
+                                  r="4" 
+                                  fill="#f472b6" 
+                                  className="dark:fill-[#3b82f6] transition-colors cursor-pointer"
+                                >
+                                  <title>GPA: {d.gpa.toFixed(2)}</title>
+                                </circle>
+                                <text 
+                                  x={`${d.x}%`} 
+                                  y={`${d.y}%`} 
+                                  dy="-10" 
+                                  textAnchor="middle" 
+                                  className="text-[10px] font-bold fill-slate-600 dark:fill-slate-300 transition-colors pointer-events-none select-none"
+                                >
+                                  {d.gpa > 0 ? d.gpa.toFixed(2) : ''}
+                                </text>
+                              </g>
+                            ))}
+                          </svg>
+                        </div>
+                        <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase mt-4">
+                          {gpaTrend.map((d, i) => (
+                            <div key={i} className="w-0 flex justify-center">
+                              <span className="whitespace-nowrap">{d.displaySem}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
                     </div>
-                    <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase mt-2">
-                      <span>Sem 1</span><span>Sem 2</span><span>Sem 3</span><span>Sem 4</span><span>Current</span>
-                    </div>
+
                   </div>
                 </div>
               </div>
@@ -413,8 +562,8 @@ export default function StudyDashboard() {
                             
                             <div className="grid grid-cols-2 gap-4 mb-4">
                               <div className="bg-pink-50 dark:bg-slate-800/50 p-3 rounded-xl transition-colors">
-                                <p className="text-[10px] uppercase text-slate-500 font-bold mb-1">Grade</p>
-                                <p className={`text-lg font-black transition-colors ${isCurrent ? 'text-emerald-500 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-300'}`}>{course.grade}</p>
+                                <p className="text-[10px] uppercase text-slate-500 font-bold mb-1">Score (10)</p>
+                                <p className={`text-lg font-black transition-colors ${isCurrent ? 'text-emerald-500 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-300'}`}>{course.score10 !== null ? course.score10.toFixed(1) : 'N/A'}</p>
                               </div>
                               <div className="bg-pink-50 dark:bg-slate-800/50 p-3 rounded-xl border border-pink-100 dark:border-slate-700/50 relative overflow-hidden transition-colors">
                                 <div className={`absolute inset-0 opacity-10 ${course.color}`}></div>
@@ -597,14 +746,22 @@ export default function StudyDashboard() {
               {data.notes.length > 0 ? (
                 <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4">
                   {data.notes.map(note => (
-                    <div key={note.id} className="bg-white/80 dark:bg-slate-900/60 border border-[#FE9EC7]/50 dark:border-slate-800 p-5 rounded-2xl hover:border-pink-300 dark:hover:border-slate-600 transition-colors shadow-sm dark:shadow-none">
-                      <div className="flex items-center gap-2 text-xs font-bold text-slate-500 mb-2">
-                        <Bookmark size={14}/> {data.courses.find(c => c.id === note.courseId)?.code}
+                    <div key={note.id} className="bg-white/80 dark:bg-slate-900/60 border border-[#FE9EC7]/50 dark:border-slate-800 p-5 rounded-2xl hover:border-pink-300 dark:hover:border-slate-600 transition-colors shadow-sm dark:shadow-none flex flex-col justify-between">
+                      <div>
+                        <div className="flex justify-between items-start mb-2">
+                          <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
+                            <Bookmark size={14}/> {data.courses.find(c => c.id === note.courseId)?.code || 'General'}
+                          </div>
+                          <button onClick={() => setEditingNote(note)} className="text-xs text-pink-500 hover:underline font-bold">Edit</button>
+                        </div>
+                        <h3 className="font-bold text-slate-800 dark:text-white text-lg mb-1 transition-colors">{note.title}</h3>
+                        <p className="text-xs text-slate-600 dark:text-slate-300 mb-3 whitespace-pre-wrap">{note.content}</p>
                       </div>
-                      <h3 className="font-bold text-slate-800 dark:text-white text-lg mb-2 transition-colors">{note.title}</h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mb-4 transition-colors">{note.date}</p>
-                      <div className="flex flex-wrap gap-1">
-                        {note.tags.map(t => <span key={t} className="text-[10px] font-bold px-2 py-1 bg-pink-100 dark:bg-slate-800 text-pink-700 dark:text-slate-300 rounded-md transition-colors">#{t}</span>)}
+                      <div>
+                        <p className="text-[10px] text-slate-400 mb-2">{note.date}</p>
+                        <div className="flex flex-wrap gap-1">
+                          {note.tags?.map(t => <span key={t} className="text-[10px] font-bold px-2 py-1 bg-pink-100 dark:bg-slate-800 text-pink-700 dark:text-slate-300 rounded-md transition-colors">#{t}</span>)}
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -645,19 +802,36 @@ export default function StudyDashboard() {
         <ModalWrapper title="Create New Course" onClose={() => setShowCourseModal(false)}>
           <form onSubmit={(e: any) => {
             e.preventDefault();
+            
+            let finalScore = null;
+            let computedGrade = 'N/A';
+            if (e.target.score.value) {
+               finalScore = parseFloat(e.target.score.value);
+               computedGrade = convertScore10ToGrade(finalScore).grade;
+            }
+
+            const studyHours = parseFloat(e.target.studyHours?.value) || 0;
+
             const newCourse: Course = {
               id: `c${Date.now()}`, name: e.target.name.value, code: e.target.code.value,
               instructor: e.target.instructor.value, credits: parseInt(e.target.credits.value),
-              semester: currentSemester, progress: 0, grade: 'N/A', attendance: 100, studyHours: 0,
+              semester: currentSemester, progress: finalScore ? 100 : 0, 
+              score10: finalScore, grade: computedGrade, attendance: 100, studyHours: studyHours,
               color: ['bg-emerald-500', 'bg-blue-500', 'bg-purple-500', 'bg-rose-500', 'bg-amber-500'][Math.floor(Math.random()*5)], status: 'Active'
             };
             data.setCourses(prev => [...prev, newCourse]);
             setShowCourseModal(false);
           }} className="space-y-4">
             <div><label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">Course Name</label><input required name="name" type="text" className="w-full bg-pink-50 dark:bg-slate-900 border border-pink-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-pink-500 dark:focus:border-blue-500 outline-none transition-colors" placeholder="e.g. Data Structures"/></div>
-            <div><label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">Course Code</label><input required name="code" type="text" className="w-full bg-pink-50 dark:bg-slate-900 border border-pink-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-pink-500 dark:focus:border-blue-500 outline-none transition-colors" placeholder="e.g. CS201"/></div>
+            <div className="grid grid-cols-2 gap-4">
+              <div><label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">Course Code</label><input required name="code" type="text" className="w-full bg-pink-50 dark:bg-slate-900 border border-pink-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-pink-500 dark:focus:border-blue-500 outline-none transition-colors" placeholder="e.g. CS201"/></div>
+              <div><label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">Credits</label><input required name="credits" type="number" min="1" max="5" defaultValue="3" className="w-full bg-pink-50 dark:bg-slate-900 border border-pink-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-pink-500 dark:focus:border-blue-500 outline-none transition-colors"/></div>
+            </div>
             <div><label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">Instructor</label><input required name="instructor" type="text" className="w-full bg-pink-50 dark:bg-slate-900 border border-pink-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-pink-500 dark:focus:border-blue-500 outline-none transition-colors" placeholder="e.g. Dr. Jane"/></div>
-            <div><label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">Credits</label><input required name="credits" type="number" min="1" max="5" defaultValue="3" className="w-full bg-pink-50 dark:bg-slate-900 border border-pink-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-pink-500 dark:focus:border-blue-500 outline-none transition-colors"/></div>
+            <div className="grid grid-cols-2 gap-4">
+              <div><label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">Score (0-10)</label><input name="score" type="number" min="0" max="10" step="0.1" className="w-full bg-pink-50 dark:bg-slate-900 border border-pink-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-pink-500 dark:focus:border-blue-500 outline-none transition-colors" placeholder="Optional. e.g. 8.5"/></div>
+              <div><label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">Study Hours</label><input name="studyHours" type="number" min="0" step="0.1" defaultValue="0" className="w-full bg-pink-50 dark:bg-slate-900 border border-pink-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-pink-500 dark:focus:border-blue-500 outline-none transition-colors"/></div>
+            </div>
             <button type="submit" className="w-full bg-[#FE9EC7] dark:bg-blue-600 hover:brightness-95 dark:hover:bg-blue-500 text-slate-900 dark:text-white font-bold py-2 rounded-xl transition-all mt-4 shadow-sm">Save Course</button>
           </form>
         </ModalWrapper>
@@ -669,30 +843,39 @@ export default function StudyDashboard() {
             e.preventDefault();
             const scoreText = e.target.score.value;
             let newGrade = editingCourse.grade;
+            let newScore10 = editingCourse.score10;
             
             if (scoreText !== "") {
-              const score = parseFloat(scoreText);
-              if (!isNaN(score)) {
-                if (score >= 90) newGrade = 'A';
-                else if (score >= 85) newGrade = 'B+';
-                else if (score >= 80) newGrade = 'B';
-                else if (score >= 75) newGrade = 'C+';
-                else if (score >= 70) newGrade = 'C';
-                else if (score >= 60) newGrade = 'D';
-                else newGrade = 'F';
+              newScore10 = parseFloat(scoreText);
+              if (!isNaN(newScore10)) {
+                newGrade = convertScore10ToGrade(newScore10).grade;
               }
             }
 
-            data.setCourses(prev => prev.map(c => c.id === editingCourse.id ? { ...c, name: e.target.name.value, grade: newGrade } : c));
+            const newStudyHours = parseFloat(e.target.studyHours.value) || 0;
+
+            data.setCourses(prev => prev.map(c => c.id === editingCourse.id ? { 
+              ...c, 
+              name: e.target.name.value, 
+              score10: newScore10, 
+              grade: newGrade,
+              studyHours: newStudyHours
+            } : c));
             setEditingCourse(null);
           }} className="space-y-4">
             <div>
               <label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">Course Name</label>
               <input required name="name" defaultValue={editingCourse.name} type="text" className="w-full bg-pink-50 dark:bg-slate-900 border border-pink-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-pink-500 dark:focus:border-blue-500 outline-none transition-colors" />
             </div>
-            <div>
-              <label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">Final Score (0-100)</label>
-              <input name="score" type="number" min="0" max="100" step="0.1" placeholder="Leave empty to keep current grade" className="w-full bg-pink-50 dark:bg-slate-900 border border-pink-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-pink-500 dark:focus:border-blue-500 outline-none transition-colors" />
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">Final Score (0-10)</label>
+                <input name="score" type="number" min="0" max="10" step="0.1" defaultValue={editingCourse.score10 !== null ? editingCourse.score10 : ''} placeholder="Leave empty" className="w-full bg-pink-50 dark:bg-slate-900 border border-pink-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-pink-500 dark:focus:border-blue-500 outline-none transition-colors" />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">Study Hours</label>
+                <input name="studyHours" type="number" min="0" step="0.1" defaultValue={editingCourse.studyHours} className="w-full bg-pink-50 dark:bg-slate-900 border border-pink-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-pink-500 dark:focus:border-blue-500 outline-none transition-colors" />
+              </div>
             </div>
             <button type="submit" className="w-full bg-[#FE9EC7] dark:bg-blue-600 hover:brightness-95 dark:hover:bg-blue-500 text-slate-900 dark:text-white font-bold py-2 rounded-xl transition-all mt-4 shadow-sm">Update Course</button>
           </form>
@@ -734,6 +917,94 @@ export default function StudyDashboard() {
         </ModalWrapper>
       )}
 
+      {/* MODAL: Edit Task */}
+      {editingTask && (
+        <ModalWrapper title="Edit Task" onClose={() => setEditingTask(null)}>
+          <form onSubmit={(e: any) => {
+            e.preventDefault();
+            data.setAssignments(prev => prev.map(t => t.id === editingTask.id ? {
+              ...t,
+              title: e.target.title.value,
+              deadline: e.target.deadline.value,
+              priority: e.target.priority.value,
+              estimatedTime: e.target.estimatedTime.value
+            } : t));
+            setEditingTask(null);
+          }} className="space-y-4">
+            <div><label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">Task Title</label><input required name="title" defaultValue={editingTask.title} type="text" className="w-full bg-pink-50 dark:bg-slate-900 border border-pink-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-pink-500 dark:focus:border-blue-500 outline-none transition-colors" /></div>
+            <div className="grid grid-cols-2 gap-4">
+               <div><label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">Deadline</label><input required name="deadline" defaultValue={editingTask.deadline} type="date" className="w-full bg-pink-50 dark:bg-slate-900 border border-pink-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-pink-500 dark:focus:border-blue-500 outline-none transition-colors" /></div>
+               <div>
+                  <label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">Priority</label>
+                  <select name="priority" defaultValue={editingTask.priority} className="w-full bg-pink-50 dark:bg-slate-900 border border-pink-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-pink-500 dark:focus:border-blue-500 outline-none transition-colors">
+                    <option value="High">High</option><option value="Medium">Medium</option><option value="Low">Low</option>
+                  </select>
+               </div>
+            </div>
+            <div><label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">Est. Time</label><input required name="estimatedTime" defaultValue={editingTask.estimatedTime} type="text" className="w-full bg-pink-50 dark:bg-slate-900 border border-pink-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-pink-500 dark:focus:border-blue-500 outline-none transition-colors" /></div>
+            <button type="submit" className="w-full bg-[#FE9EC7] dark:bg-blue-600 hover:brightness-95 dark:hover:bg-blue-500 text-slate-900 dark:text-white font-bold py-2 rounded-xl transition-all mt-4 shadow-sm">Update Task</button>
+          </form>
+        </ModalWrapper>
+      )}
+
+      {/* MODAL: Create Note */}
+      {showNoteModal && (
+        <ModalWrapper title="Create New Note" onClose={() => setShowNoteModal(false)}>
+          <form onSubmit={(e: any) => {
+            e.preventDefault();
+            const newNote: Note = {
+              id: `n${Date.now()}`,
+              title: e.target.title.value,
+              content: e.target.content.value,
+              courseId: e.target.courseId.value,
+              date: new Date().toISOString().split('T')[0],
+              tags: e.target.tags.value ? e.target.tags.value.split(',').map((t: string) => t.trim()) : []
+            };
+            data.setNotes(prev => [...prev, newNote]);
+            setShowNoteModal(false);
+          }} className="space-y-4">
+            <div><label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">Title</label><input required name="title" type="text" className="w-full bg-pink-50 dark:bg-slate-900 border border-pink-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-pink-500 dark:focus:border-blue-500 outline-none transition-colors" /></div>
+            <div>
+              <label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">Course</label>
+              <select name="courseId" className="w-full bg-pink-50 dark:bg-slate-900 border border-pink-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-pink-500 dark:focus:border-blue-500 outline-none transition-colors">
+                {data.courses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </div>
+            <div><label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">Content</label><textarea required name="content" rows={4} className="w-full bg-pink-50 dark:bg-slate-900 border border-pink-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-pink-500 dark:focus:border-blue-500 outline-none transition-colors" placeholder="Write your note here..."></textarea></div>
+            <div><label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">Tags (comma separated)</label><input name="tags" type="text" className="w-full bg-pink-50 dark:bg-slate-900 border border-pink-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-pink-500 dark:focus:border-blue-500 outline-none transition-colors" placeholder="e.g. exam, important" /></div>
+            <button type="submit" className="w-full bg-[#FE9EC7] dark:bg-blue-600 hover:brightness-95 dark:hover:bg-blue-500 text-slate-900 dark:text-white font-bold py-2 rounded-xl transition-all mt-4 shadow-sm">Save Note</button>
+          </form>
+        </ModalWrapper>
+      )}
+
+      {/* MODAL: Edit Note */}
+      {editingNote && (
+        <ModalWrapper title="Edit Note" onClose={() => setEditingNote(null)}>
+          <form onSubmit={(e: any) => {
+            e.preventDefault();
+            data.setNotes(prev => prev.map(n => n.id === editingNote.id ? {
+              ...n,
+              title: e.target.title.value,
+              content: e.target.content.value,
+              courseId: e.target.courseId.value,
+              tags: e.target.tags.value ? e.target.tags.value.split(',').map((t: string) => t.trim()) : []
+            } : n));
+            setEditingNote(null);
+          }} className="space-y-4">
+            <div><label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">Title</label><input required name="title" defaultValue={editingNote.title} type="text" className="w-full bg-pink-50 dark:bg-slate-900 border border-pink-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-pink-500 dark:focus:border-blue-500 outline-none transition-colors" /></div>
+            <div>
+              <label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">Course</label>
+              <select name="courseId" defaultValue={editingNote.courseId} className="w-full bg-pink-50 dark:bg-slate-900 border border-pink-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-pink-500 dark:focus:border-blue-500 outline-none transition-colors">
+                {data.courses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </div>
+            <div><label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">Content</label><textarea required name="content" defaultValue={editingNote.content} rows={4} className="w-full bg-pink-50 dark:bg-slate-900 border border-pink-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-pink-500 dark:focus:border-blue-500 outline-none transition-colors"></textarea></div>
+            <div><label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">Tags (comma separated)</label><input name="tags" defaultValue={editingNote.tags?.join(', ')} type="text" className="w-full bg-pink-50 dark:bg-slate-900 border border-pink-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-pink-500 dark:focus:border-blue-500 outline-none transition-colors" /></div>
+            <button type="submit" className="w-full bg-[#FE9EC7] dark:bg-blue-600 hover:brightness-95 dark:hover:bg-blue-500 text-slate-900 dark:text-white font-bold py-2 rounded-xl transition-all mt-4 shadow-sm">Update Note</button>
+          </form>
+        </ModalWrapper>
+      )}
+
       {showFilterModal && (
         <ModalWrapper title="Filter Tasks" onClose={() => setShowFilterModal(false)}>
           <div className="space-y-4">
@@ -757,6 +1028,47 @@ export default function StudyDashboard() {
           </div>
         </ModalWrapper>
       )}
+
+      {/* MODAL MỚI: Thêm Schedule Item */}
+      {showScheduleModal && (
+        <ModalWrapper title="Add Schedule Item" onClose={() => setShowScheduleModal(false)}>
+           <form onSubmit={(e: any) => {
+            e.preventDefault();
+            
+            const rawTime = e.target.time.value;
+            const [hourStr, minStr] = rawTime.split(':');
+            let hour = parseInt(hourStr, 10);
+            const ampm = hour >= 12 ? 'PM' : 'AM';
+            hour = hour % 12 || 12;
+            const formattedTime = `${hour.toString().padStart(2, '0')}:${minStr} ${ampm}`;
+
+            const newItem: ScheduleItem = {
+              id: `s${Date.now()}`,
+              title: e.target.title.value,
+              time: formattedTime,
+              color: ['bg-blue-500', 'bg-emerald-500', 'bg-purple-500', 'bg-pink-500', 'bg-amber-500'][Math.floor(Math.random() * 5)]
+            };
+            
+            data.setTodaysSchedule(prev => [...prev, newItem].sort((a,b) => {
+                 const timeA = new Date('1970/01/01 ' + a.time);
+                 const timeB = new Date('1970/01/01 ' + b.time);
+                 return timeA.getTime() - timeB.getTime();
+            }));
+            setShowScheduleModal(false);
+          }} className="space-y-4">
+            <div>
+              <label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">Title</label>
+              <input required name="title" type="text" className="w-full bg-pink-50 dark:bg-slate-900 border border-pink-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-pink-500 dark:focus:border-blue-500 outline-none transition-colors" placeholder="e.g. Economics Lecture" />
+            </div>
+            <div>
+              <label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">Time</label>
+              <input required name="time" type="time" className="w-full bg-pink-50 dark:bg-slate-900 border border-pink-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-pink-500 dark:focus:border-blue-500 outline-none transition-colors" />
+            </div>
+            <button type="submit" className="w-full bg-[#FE9EC7] dark:bg-blue-600 hover:brightness-95 dark:hover:bg-blue-500 text-slate-900 dark:text-white font-bold py-2 rounded-xl transition-all mt-4 shadow-sm">Save Schedule</button>
+          </form>
+        </ModalWrapper>
+      )}
+
     </div>
   );
 }

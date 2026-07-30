@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
+import { useProjectContext } from "../ProjectContext"; // Đảm bảo đường dẫn này khớp với thư mục của bạn
 import {
   Layout,
   BarChart2,
@@ -50,103 +51,63 @@ function AnimatedNumber({ value }: { value: number }) {
   return <span>{display}</span>;
 }
 
-export default function ProjectDetail() {
+export default function ProjectDetail({
+  projectId,
+}: {
+  projectId?: string | null;
+}) {
   const [activeTab, setActiveTab] = useState("kanban");
-  const [projectProgress, setProjectProgress] = useState(60);
+  const {
+    projects,
+    tasks: allTasks,
+    setTasks: setAllTasks,
+    setProjects,
+  } = useProjectContext();
+  const currentProjectId = projectId || "prj-1";
+  const currentProject = projects.find((p: any) => p.id === currentProjectId);
 
-  const [tasks, setTasks] = useState([
-    {
-      id: "T-1",
-      title: "Thiết kế Database CEX",
-      priority: "Urgent",
-      subtasks: "2/5",
-      dueDate: "2026-07-28",
-      assignee: "PA",
-      status: "progress",
-      isDone: false,
-      est: "4h",
-      act: "2h",
-      startDay: 0,
-      durationDays: 3,
-      baselineStart: 0,
-      baselineDuration: 3,
-      isMilestone: false,
-      dependencies: [],
-    },
-    {
-      id: "T-2",
-      title: "Viết API Xử lý giao dịch",
-      priority: "High",
-      subtasks: "1/3",
-      dueDate: "2026-07-31",
-      assignee: "PA",
-      status: "todo",
-      isDone: false,
-      est: "6h",
-      act: "0h",
-      startDay: 4,
-      durationDays: 4,
-      baselineStart: 3,
-      baselineDuration: 4,
-      isMilestone: false,
-      dependencies: ["T-1"],
-    },
-    {
-      id: "T-3",
-      title: "Nghiên cứu mô hình Black-Litterman",
-      priority: "Medium",
-      subtasks: "4/4",
-      dueDate: "2026-07-25",
-      assignee: "T2",
-      status: "done",
-      isDone: true,
-      est: "8h",
-      act: "8h",
-      startDay: 1,
-      durationDays: 2,
-      baselineStart: 1,
-      baselineDuration: 2,
-      isMilestone: false,
-      dependencies: [],
-    },
-    {
-      id: "T-4",
-      title: "Khởi tạo Repository",
-      priority: "Low",
-      subtasks: "1/1",
-      dueDate: "Hoàn thành",
-      assignee: "PA",
-      status: "done",
-      isDone: true,
-      est: "1h",
-      act: "1h",
-      startDay: 0,
-      durationDays: 1,
-      baselineStart: 0,
-      baselineDuration: 1,
-      isMilestone: false,
-      dependencies: [],
-    },
-    {
-      id: "T-5",
-      title: "Giai đoạn Alpha Test",
-      priority: "Urgent",
-      subtasks: "0/0",
-      dueDate: "2026-08-01",
-      assignee: "Team",
-      status: "todo",
-      isDone: false,
-      est: "0h",
-      act: "0h",
-      startDay: 8,
-      durationDays: 0,
-      baselineStart: 7,
-      baselineDuration: 0,
-      isMilestone: true,
-      dependencies: [],
-    },
-  ]);
+  // 2. Chỉ lọc ra các task thuộc về Dự án đang xem
+  const tasks = allTasks.filter((t: any) => t.projectId === currentProjectId);
 
+  // 3. Wrapper để setState chỉ cập nhật đúng task của dự án này vào kho chung
+  const setTasks = (action: any) => {
+    setAllTasks((prevAll: any[]) => {
+      const currentProjectTasks = prevAll.filter(
+        (t: any) => t.projectId === currentProjectId,
+      );
+      const newProjectTasks =
+        typeof action === "function" ? action(currentProjectTasks) : action;
+      const otherTasks = prevAll.filter(
+        (t: any) => t.projectId !== currentProjectId,
+      );
+      return [...otherTasks, ...newProjectTasks];
+    });
+  };
+
+  // 4. Đồng bộ % Hoàn thành vào ProjectDashboard
+  useEffect(() => {
+    const completed = tasks.filter(
+      (t: any) => t.isDone && !t.isMilestone,
+    ).length;
+    const total = tasks.filter((t: any) => !t.isMilestone).length;
+
+    setProjects((prevProjects: any[]) =>
+      prevProjects.map((p: any) =>
+        p.id === currentProjectId ? { ...p, tasks: { completed, total } } : p,
+      ),
+    );
+  }, [tasks, currentProjectId, setProjects]);
+
+  // Tính Progress hiển thị ở trên cùng bên trái
+  const projectProgress = useMemo(() => {
+    if (tasks.length === 0) return 0;
+    const completedTasks = tasks.filter(
+      (t: any) => t.isDone && !t.isMilestone,
+    ).length;
+    const total = tasks.filter((t: any) => !t.isMilestone).length;
+    return total === 0 ? 0 : Math.round((completedTasks / total) * 100);
+  }, [tasks]);
+  
   // --- STATE: MICRO-INTERACTIONS & RECOVERY ---
   const [toast, setToast] = useState<{
     show: boolean;
@@ -180,8 +141,8 @@ export default function ProjectDetail() {
 
   // --- LOGIC: BULK ACTIONS ---
   const handleBulkStatusChange = (newStatus: string) => {
-    setTasks(
-      tasks.map((t) =>
+    setTasks((prev: any[]) =>
+      prev.map((t: any) =>
         selectedTasks.includes(t.id)
           ? { ...t, status: newStatus, isDone: newStatus === "done" }
           : t,
@@ -256,22 +217,24 @@ export default function ProjectDetail() {
 
     if (editingTaskId) {
       // Logic Cập nhật (Adjust)
-      setTasks(tasks.map(t => {
-        if (t.id === editingTaskId) {
-          return {
-            ...t,
-            title: newTaskForm.title,
-            assignee: newTaskForm.assignee,
-            priority: newTaskForm.priority,
-            dueDate: newTaskForm.dueDate || "Chưa đặt",
-            est: newTaskForm.est,
-            startDay: ganttStart,
-            durationDays: ganttDuration,
-            isMilestone: newTaskForm.isMilestone
-          };
-        }
-        return t;
-      }));
+      setTasks((prev: any[]) =>
+        prev.map((t: any) => {
+          if (t.id === editingTaskId) {
+            return {
+              ...t,
+              title: newTaskForm.title,
+              assignee: newTaskForm.assignee,
+              priority: newTaskForm.priority,
+              dueDate: newTaskForm.dueDate || "Chưa đặt",
+              est: newTaskForm.est,
+              startDay: ganttStart,
+              durationDays: ganttDuration,
+              isMilestone: newTaskForm.isMilestone,
+            };
+          }
+          return t;
+        }),
+      );
       showToast(`Đã cập nhật task: ${newTaskForm.title}`);
     } else {
       // Logic Tạo mới (Create)
@@ -300,7 +263,12 @@ export default function ProjectDetail() {
     setIsTaskModalOpen(false);
     setEditingTaskId(null);
     setNewTaskForm({
-      title: "", assignee: "PA", priority: "Medium", dueDate: "", est: "0h", isMilestone: false,
+      title: "",
+      assignee: "PA",
+      priority: "Medium",
+      dueDate: "",
+      est: "0h",
+      isMilestone: false,
     });
   };
 
@@ -313,13 +281,32 @@ export default function ProjectDetail() {
   const [connecting, setConnecting] = useState<string | null>(null);
 
   const isTaskLocked = (taskId: string) => {
-    const task = tasks.find((t) => t.id === taskId);
+    const task = tasks.find((t: any) => t.id === taskId);
     if (!task || !task.dependencies || task.dependencies.length === 0)
       return false;
     return task.dependencies.some((depId: string) => {
-      const depTask = tasks.find((t) => t.id === depId);
+      const depTask = tasks.find((t: any) => t.id === depId);
       return depTask && !depTask.isDone;
     });
+  };
+
+  const showToast = (message: string, onUndo?: () => void) => {
+    if (toast.timeoutId) clearTimeout(toast.timeoutId);
+    const tid = setTimeout(() => setToast({ show: false, message: "" }), 5000); 
+    setToast({ show: true, message, onUndo, timeoutId: tid });
+  };
+
+  // --- LOGIC GỠ LIÊN KẾT (UNLINK) ---
+  const handleUnlink = (taskId: string) => {
+    setTasks((prev: any[]) =>
+      prev.map((t: any) => {
+        if (t.id === taskId) {
+          return { ...t, dependencies: [] };
+        }
+        return t;
+      }),
+    );
+    showToast("Đã hủy liên kết (mở khóa) Task!");
   };
 
   const columns = [
@@ -337,12 +324,6 @@ export default function ProjectDetail() {
     { id: "done", title: "DONE", color: "bg-emerald-500" },
   ];
 
-  const showToast = (message: string, onUndo?: () => void) => {
-    if (toast.timeoutId) clearTimeout(toast.timeoutId);
-    const tid = setTimeout(() => setToast({ show: false, message: "" }), 5000); // 5 giây để Undo
-    setToast({ show: true, message, onUndo, timeoutId: tid });
-  };
-
   // --- LOGIC KANBAN: TICK HOÀN THÀNH KÈM UNDO & CONFETTI ---
   const handleQuickTick = (taskId: string) => {
     if (isTaskLocked(taskId)) {
@@ -352,24 +333,22 @@ export default function ProjectDetail() {
       return;
     }
 
-    const taskBefore = tasks.find((t) => t.id === taskId);
+    const taskBefore = tasks.find((t: any) => t.id === taskId);
     if (!taskBefore) return;
 
     const wasDone = taskBefore.isDone;
     const oldStatus = taskBefore.status;
 
-    setTasks(
-      tasks.map((t) => {
+    setTasks((prev: any[]) =>
+      prev.map((t: any) => {
         if (t.id === taskId) {
           if (!wasDone) {
-            // Bóc tách số lượng subtasks
             const [completedSub, totalSub] = t.subtasks.split("/");
             const isAllSubtasksCompleted =
               totalSub && totalSub !== "0" && completedSub === totalSub;
             const isMajorTask =
               t.priority === "Urgent" || t.priority === "High";
 
-            // Chỉ bắn pháo hoa nếu là Task lớn HOẶC đã xong 100% Subtasks
             if (isMajorTask || isAllSubtasksCompleted) {
               setConfettiTask(taskId);
               setTimeout(() => setConfettiTask(null), 1500);
@@ -384,26 +363,16 @@ export default function ProjectDetail() {
         return t;
       }),
     );
-
-    const progressChange = wasDone ? -5 : 5;
-    setProjectProgress((prev) =>
-      Math.max(0, Math.min(prev + progressChange, 100)),
-    );
-
     // Chức năng Recovery: Undo
     showToast(
       wasDone
         ? `Đã bỏ hoàn thành Task [${taskBefore.title}]`
         : `🎉 Đã hoàn thành Task [${taskBefore.title}]!`,
       () => {
-        // Hoàn tác
-        setTasks((prev) =>
-          prev.map((t) =>
+        setTasks((prev: any[]) =>
+          prev.map((t: any) =>
             t.id === taskId ? { ...t, status: oldStatus, isDone: wasDone } : t,
           ),
-        );
-        setProjectProgress((prev) =>
-          Math.max(0, Math.min(prev - progressChange, 100)),
         );
         setToast({ show: false, message: "" });
       },
@@ -427,7 +396,7 @@ export default function ProjectDetail() {
       return;
     }
 
-    const taskBefore = tasks.find((t) => t.id === draggedTaskId);
+    const taskBefore = tasks.find((t: any) => t.id === draggedTaskId);
     if (!taskBefore) return;
     const oldStatus = taskBefore.status;
     const oldIsDone = taskBefore.isDone;
@@ -437,8 +406,8 @@ export default function ProjectDetail() {
       return;
     }
 
-    setTasks(
-      tasks.map((t) => {
+    setTasks((prev: any[]) =>
+      prev.map((t: any) => {
         if (t.id === draggedTaskId)
           return {
             ...t,
@@ -452,27 +421,17 @@ export default function ProjectDetail() {
     let progChange = 0;
     if (targetStatus === "done" && !oldIsDone) progChange = 5;
     else if (oldStatus === "done" && targetStatus !== "done") progChange = -5;
-
-    if (progChange !== 0)
-      setProjectProgress((prev) =>
-        Math.max(0, Math.min(prev + progChange, 100)),
-      );
-
-    // Recovery: Undo Drag
+    
     showToast(
-      `Chuyển Task [${taskBefore.title}] sang ${columns.find((c) => c.id === targetStatus)?.title}`,
+      `Chuyển Task [${taskBefore.title}] sang ${columns.find((c: any) => c.id === targetStatus)?.title}`,
       () => {
-        setTasks((prev) =>
-          prev.map((t) =>
+        setTasks((prev: any[]) =>
+          prev.map((t: any) =>
             t.id === draggedTaskId
               ? { ...t, status: oldStatus, isDone: oldIsDone }
               : t,
           ),
         );
-        if (progChange !== 0)
-          setProjectProgress((prev) =>
-            Math.max(0, Math.min(prev - progChange, 100)),
-          );
         setToast({ show: false, message: "" });
       },
     );
@@ -495,13 +454,10 @@ export default function ProjectDetail() {
         act: "0h",
         startDay: 0,
         durationDays: 2,
-        
-        // Thêm 2 dòng này để fix lỗi missing properties
         baselineStart: 0,
-        baselineDuration: 2, 
-        
+        baselineDuration: 2,
         isMilestone: false,
-        dependencies: [] as string[], // Fix lỗi "dependencies: never[]"
+        dependencies: [] as string[], 
       };
       setTasks([...tasks, newTask]);
       setQuickAddTitle("");
@@ -529,8 +485,8 @@ export default function ProjectDetail() {
       let dayWidthPx = ganttView === "Day" ? 40 : ganttView === "Week" ? 15 : 4;
       const addedDays = Math.round(deltaX / dayWidthPx);
       const newDuration = Math.max(1, resizing.initialDuration + addedDays);
-      setTasks((prev) =>
-        prev.map((t) =>
+      setTasks((prev: any[]) =>
+        prev.map((t: any) =>
           t.id === resizing.taskId
             ? {
                 ...t,
@@ -575,11 +531,11 @@ export default function ProjectDetail() {
           <div className="flex justify-between items-center">
             <div>
               <h2 className="text-2xl font-black text-slate-800 dark:text-white transition-colors">
-                SakBih Exchange (CEX)
+                {currentProject?.title || "Chi tiết dự án"}
               </h2>
               <div className="flex items-center gap-3 mt-1">
                 <span className="text-xs font-bold text-slate-500 dark:text-slate-400 transition-colors">
-                  Tiến độ Sprint: <AnimatedNumber value={projectProgress} />%
+                  Tiến độ: <AnimatedNumber value={projectProgress} />%
                 </span>
                 <div className="w-48 h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden transition-colors">
                   <div
@@ -594,7 +550,12 @@ export default function ProjectDetail() {
                 onClick={() => {
                   setEditingTaskId(null);
                   setNewTaskForm({
-                    title: "", assignee: "PA", priority: "Medium", dueDate: "", est: "0h", isMilestone: false,
+                    title: "",
+                    assignee: "PA",
+                    priority: "Medium",
+                    dueDate: "",
+                    est: "0h",
+                    isMilestone: false,
                   });
                   setIsTaskModalOpen(true);
                 }}
@@ -636,12 +597,13 @@ export default function ProjectDetail() {
         {/* --- TAB 1: KANBAN BOARD --- */}
         {activeTab === "kanban" && (
           <div className="flex-1 flex gap-6 overflow-x-auto pb-4 items-start custom-scrollbar">
-            {columns.map((col) => {
-              const colTasks = tasks.filter((t) => t.status === col.id);
+            {columns.map((col: any) => {
+              const colTasks = tasks.filter((t: any) => t.status === col.id);
               // Nét đứt khi đang kéo thả vào cột
               const isDragTarget =
                 draggedTaskId &&
-                tasks.find((t) => t.id === draggedTaskId)?.status !== col.id;
+                tasks.find((t: any) => t.id === draggedTaskId)?.status !==
+                  col.id;
 
               return (
                 <div
@@ -664,11 +626,10 @@ export default function ProjectDetail() {
                     </div>
                   </div>
 
-                  {/* Container Dropzone - Hiển thị nét đứt khi Dragging */}
                   <div
                     className={`flex flex-col gap-3 min-h-[150px] bg-white/40 dark:bg-slate-900/40 rounded-2xl p-2 border-2 transition-all duration-300 ${isDragTarget ? "border-dashed border-[#e870a4] bg-pink-50/30 dark:border-blue-500/50 dark:bg-blue-900/10" : "border-transparent"}`}
                   >
-                    {colTasks.map((task) => {
+                    {colTasks.map((task: any) => {
                       const locked = isTaskLocked(task.id);
                       const isDragging = draggedTaskId === task.id;
 
@@ -705,21 +666,33 @@ export default function ProjectDetail() {
                             </button>
                           </div>
 
-                          <div className="flex justify-between items-start mb-2 pr-14">
+                          <div className="flex justify-between items-start mb-2 pr-16 relative z-10">
                             <span
                               className={`text-[10px] uppercase font-bold px-2.5 py-0.5 rounded border transition-colors ${getPriorityBadge(task.priority)}`}
                             >
                               {task.priority}
                             </span>
-                            {locked && (
-                              <span title="Bị khóa do Task phụ thuộc chưa hoàn thành">
-                                <Lock
-                                  size={14}
-                                  className="text-rose-500 dark:text-rose-400"
-                                />
-                              </span>
+                            
+                            {/* Hiển thị Nút Mở Khóa / Link */}
+                            {task.dependencies && task.dependencies.length > 0 && (
+                              <div className="flex flex-col items-end gap-1">
+                                {locked ? (
+                                  <button
+                                    onClick={(e) => { e.stopPropagation(); handleUnlink(task.id); }}
+                                    className="flex items-center gap-1 text-[10px] font-bold text-rose-600 bg-rose-100 dark:bg-rose-500/20 dark:text-rose-400 px-2 py-1 rounded hover:bg-rose-200 dark:hover:bg-rose-500/30 transition-colors shadow-sm cursor-pointer"
+                                    title="Click để hủy liên kết (Mở khóa)"
+                                  >
+                                    <Lock size={12} /> Bị khóa
+                                  </button>
+                                ) : (
+                                  <span className="flex items-center gap-1 text-[10px] font-bold text-indigo-600 bg-indigo-100 dark:bg-indigo-500/20 dark:text-indigo-400 px-2 py-1 rounded shadow-sm" title="Đã mở khóa">
+                                    <Link2 size={12} /> Đã liên kết
+                                  </span>
+                                )}
+                              </div>
                             )}
                           </div>
+                          
                           <div className="flex gap-2.5 items-start">
                             <button
                               onClick={() => handleQuickTick(task.id)}
@@ -737,13 +710,37 @@ export default function ProjectDetail() {
                                 />
                               )}
                             </button>
-                            <div>
+                            <div className="flex-1">
                               {/* Gạch ngang mượt mà khi Done */}
                               <h4
                                 className={`text-sm font-bold leading-snug transition-all duration-500 ${task.isDone ? "text-slate-400 dark:text-slate-500 line-through decoration-slate-400 opacity-60" : "text-slate-800 dark:text-white group-hover:text-[#e870a4] dark:group-hover:text-blue-400"} ${locked ? "text-slate-500 dark:text-slate-400" : ""}`}
                               >
                                 {task.title}
                               </h4>
+                              
+                              {/* KHỐI HIỂN THỊ TASK PHỤ THUỘC (NỔI BẬT LÊN) */}
+                              {locked && (
+                                <div className="mt-2 mb-1 p-2 bg-rose-50 dark:bg-rose-500/10 rounded-lg border border-rose-100 dark:border-rose-500/20">
+                                  <p className="text-[9px] uppercase font-bold text-rose-500 dark:text-rose-400 mb-1 flex items-center gap-1">
+                                    <AlertTriangle size={10} /> Cần làm trước:
+                                  </p>
+                                  <ul className="text-xs font-medium text-slate-700 dark:text-slate-300 space-y-1">
+                                    {task.dependencies.map((depId: string) => {
+                                      const depTask = tasks.find((t: any) => t.id === depId);
+                                      if (depTask && !depTask.isDone) {
+                                        return (
+                                          <li key={depId} className="flex items-start gap-1">
+                                            <span className="mt-1.5 w-1 h-1 rounded-full bg-rose-400 shrink-0"></span>
+                                            <span className="line-clamp-2 leading-tight">{depTask.title}</span>
+                                          </li>
+                                        );
+                                      }
+                                      return null;
+                                    })}
+                                  </ul>
+                                </div>
+                              )}
+
                               {!task.isMilestone && (
                                 <div className="flex items-center gap-3 mt-1.5">
                                   <span className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 font-medium transition-colors">
@@ -921,8 +918,8 @@ export default function ProjectDetail() {
                         onPointerUp={(e) => {
                           if (connecting && connecting !== task.id) {
                             e.stopPropagation();
-                            setTasks((prev) =>
-                              prev.map((t) => {
+                            setTasks((prev: any[]) =>
+                              prev.map((t: any) => {
                                 if (t.id === task.id) {
                                   const deps = t.dependencies || [];
                                   if (!deps.includes(connecting)) {
@@ -962,14 +959,15 @@ export default function ProjectDetail() {
                                 </span>
                                 {locked && (
                                   <span
-                                    className="flex-shrink-0 flex items-center"
-                                    title="Bị khóa"
+                                    className="flex-shrink-0 flex items-center cursor-pointer hover:scale-110 transition-transform"
+                                    title="Bị khóa. Click để mở khóa"
+                                    onPointerDown={(e) => { e.stopPropagation(); handleUnlink(task.id); }}
                                   >
-                                    <Lock size={12} className="text-rose-400" />
+                                    <Lock size={12} className="text-rose-400 hover:text-rose-500" />
                                   </span>
                                 )}
                                 {task.dependencies &&
-                                  task.dependencies.length > 0 && (
+                                  task.dependencies.length > 0 && !locked && (
                                     <span
                                       className="ml-auto flex-shrink-0 flex items-center"
                                       title="Có liên kết phụ thuộc"
@@ -1053,7 +1051,7 @@ export default function ProjectDetail() {
               groupBy === "None"
                 ? { "Tất cả Tasks": tasks }
                 : tasks.reduce(
-                    (acc, task) => {
+                    (acc: any, task: any) => {
                       const key = task[groupBy as keyof typeof task] as string;
                       if (!acc[key]) acc[key] = [];
                       acc[key].push(task);
@@ -1074,10 +1072,30 @@ export default function ProjectDetail() {
                         onChange={(e: any) => setGroupBy(e.target.value)}
                         className="bg-transparent dark:bg-slate-900 outline-none cursor-pointer hover:text-pink-600 dark:hover:text-blue-400"
                       >
-                        <option value="None" className="bg-white dark:bg-slate-900">None</option>
-                        <option value="assignee" className="bg-white dark:bg-slate-900">Assignee</option>
-                        <option value="priority" className="bg-white dark:bg-slate-900">Priority</option>
-                        <option value="status" className="bg-white dark:bg-slate-900">Status</option>
+                        <option
+                          value="None"
+                          className="bg-white dark:bg-slate-900"
+                        >
+                          None
+                        </option>
+                        <option
+                          value="assignee"
+                          className="bg-white dark:bg-slate-900"
+                        >
+                          Assignee
+                        </option>
+                        <option
+                          value="priority"
+                          className="bg-white dark:bg-slate-900"
+                        >
+                          Priority
+                        </option>
+                        <option
+                          value="status"
+                          className="bg-white dark:bg-slate-900"
+                        >
+                          Status
+                        </option>
                       </select>
                     </div>
                   </div>
@@ -1110,7 +1128,7 @@ export default function ProjectDetail() {
                               setSelectedTasks(
                                 selectedTasks.length === tasks.length
                                   ? []
-                                  : tasks.map((t) => t.id),
+                                  : tasks.map((t: any) => t.id),
                               )
                             }
                           >
@@ -1135,7 +1153,7 @@ export default function ProjectDetail() {
                     </thead>
                     <tbody className="text-sm text-slate-700 dark:text-slate-300 divide-y divide-pink-50 dark:divide-slate-800/50 transition-colors">
                       {Object.entries(groupedTasks).map(
-                        ([groupName, groupTasks]) => (
+                        ([groupName, groupTasks]: any) => (
                           <React.Fragment key={groupName}>
                             {groupBy !== "None" && (
                               <tr className="bg-slate-50/50 dark:bg-slate-800/80">
@@ -1193,7 +1211,10 @@ export default function ProjectDetail() {
                                   <td className={tdPad}>
                                     <div className="flex items-center gap-2">
                                       {task.isDone && (
-                                        <CheckCircle2 size={16} className="text-emerald-500 flex-shrink-0" />
+                                        <CheckCircle2
+                                          size={16}
+                                          className="text-emerald-500 flex-shrink-0"
+                                        />
                                       )}
                                       <span
                                         className={`font-bold transition-colors ${task.isDone ? "text-slate-400 dark:text-slate-500 line-through opacity-60" : "text-slate-800 dark:text-white"} ${locked ? "text-slate-500 dark:text-slate-400" : ""}`}
@@ -1201,10 +1222,14 @@ export default function ProjectDetail() {
                                         {task.title}
                                       </span>
                                       {locked && (
-                                        <span title="Bị khóa">
+                                        <span 
+                                          title="Bị khóa. Click để mở khóa"
+                                          className="cursor-pointer hover:scale-110 transition-transform ml-1 inline-flex"
+                                          onClick={(e) => { e.stopPropagation(); handleUnlink(task.id); }}
+                                        >
                                           <Lock
                                             size={12}
-                                            className="text-rose-400"
+                                            className="text-rose-400 hover:text-rose-500"
                                           />
                                         </span>
                                       )}
@@ -1245,7 +1270,11 @@ export default function ProjectDetail() {
                                     <button
                                       onClick={(e) => {
                                         e.stopPropagation();
-                                        setOpenActionMenuId(openActionMenuId === task.id ? null : task.id);
+                                        setOpenActionMenuId(
+                                          openActionMenuId === task.id
+                                            ? null
+                                            : task.id,
+                                        );
                                       }}
                                       className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors p-1 rounded-md"
                                       title="Tùy chọn"
@@ -1259,8 +1288,16 @@ export default function ProjectDetail() {
                                           onClick={(e) => {
                                             e.stopPropagation();
                                             // Filter ngày linh tinh để không bị lỗi date picker
-                                            const parsedDate = ["Chưa đặt", "Hoàn thành", "Hôm nay"].includes(task.dueDate) || task.dueDate.includes("Kéo thêm") ? "" : task.dueDate;
-                                            
+                                            const parsedDate =
+                                              [
+                                                "Chưa đặt",
+                                                "Hoàn thành",
+                                                "Hôm nay",
+                                              ].includes(task.dueDate) ||
+                                              task.dueDate.includes("Kéo thêm")
+                                                ? ""
+                                                : task.dueDate;
+
                                             setNewTaskForm({
                                               title: task.title,
                                               assignee: task.assignee,
@@ -1748,7 +1785,14 @@ export default function ProjectDetail() {
                 onClick={() => {
                   setIsTaskModalOpen(false);
                   setEditingTaskId(null);
-                  setNewTaskForm({ title: "", assignee: "PA", priority: "Medium", dueDate: "", est: "0h", isMilestone: false });
+                  setNewTaskForm({
+                    title: "",
+                    assignee: "PA",
+                    priority: "Medium",
+                    dueDate: "",
+                    est: "0h",
+                    isMilestone: false,
+                  });
                 }}
                 className="px-5 py-2.5 text-sm font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-xl transition-colors"
               >
@@ -1843,7 +1887,7 @@ export default function ProjectDetail() {
               </button>
               <button
                 onClick={() => {
-                  setTasks(tasks.filter((t) => t.id !== deleteConfirm));
+                  setTasks((prev: any[]) => prev.filter((t: any) => t.id !== deleteConfirm));
                   setDeleteConfirm(null);
                   showToast("Đã xóa Task thành công!");
                 }}

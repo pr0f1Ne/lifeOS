@@ -1,11 +1,10 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { 
   Activity, Clock, Flame, Target, X
 } from 'lucide-react';
 
 export default function DataDashboard() {
   const [timeFilter, setTimeFilter] = useState<'Today' | 'This Week' | 'This Month' | 'This Year'>('This Week');
-
   // Logic xác định thời điểm trong ngày
   const currentHour = new Date().getHours();
   let timeOfDay = "buổi tối";
@@ -16,7 +15,8 @@ export default function DataDashboard() {
   } else if (currentHour >= 13 && currentHour < 18) {
     timeOfDay = "buổi chiều";
   }
-
+  // Lấy thông tin user đăng nhập (Ví dụ lưu trong localStorage với key 'currentUser')
+  const [currentUserEmail, setCurrentUserEmail] = useState<string>('');
   // --- STATE: QUẢN LÝ TASK HÔM NAY ---
   const [tasks] = useState([
     { id: 't-1', title: 'Hoàn thành Database CEX', time: '09:00 AM', category: 'Work', completed: true },
