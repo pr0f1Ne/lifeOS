@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { 
-  GraduationCap, Clock, Calendar, CheckCircle, BarChart3, 
+  GraduationCap, Clock, Calendar, CheckCircle, 
   Play, Pause, Square, Plus, MoreVertical,
   AlertTriangle, BrainCircuit, Target, BookOpen, ChevronRight,
   FolderOpen, Bookmark, X, Filter

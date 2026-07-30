@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { 
-  Sprout, Droplets, Sun, ShoppingBag, 
+  Sun, ShoppingBag, 
   Coins, TrendingDown, TrendingUp, AlertTriangle,
   RefreshCw, CheckCircle2, Lock, TreeDeciduous, 
   Gamepad2, Timer, Play, Volume2, VolumeX, Sparkles, Activity, Flame

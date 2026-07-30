@@ -11,10 +11,8 @@ import {
   X,
   Sun,
   Moon,
-  Camera,
   LogOut,
-  Hexagon,
-  Activity
+  Hexagon
 } from 'lucide-react';
 
 interface LayoutProps {

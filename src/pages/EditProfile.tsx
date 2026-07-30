@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { 
   User, Camera, Calendar, Shield, 
   KeyRound, CheckCircle2, AlertTriangle, Save, Lock 
