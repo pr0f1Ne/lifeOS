@@ -418,10 +418,6 @@ export default function ProjectDetail({
       }),
     );
 
-    let progChange = 0;
-    if (targetStatus === "done" && !oldIsDone) progChange = 5;
-    else if (oldStatus === "done" && targetStatus !== "done") progChange = -5;
-    
     showToast(
       `Chuyển Task [${taskBefore.title}] sang ${columns.find((c: any) => c.id === targetStatus)?.title}`,
       () => {
