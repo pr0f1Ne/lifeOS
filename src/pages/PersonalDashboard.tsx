@@ -498,10 +498,6 @@ export default function PersonalDashboard() {
 function SakuraThemeEffect({ isMuted }: { isMuted: boolean }) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
-  // Điền ID của video YouTube "1nonly bunny girl beat" vào đây
-  // Ví dụ link: https://www.youtube.com/watch?v=mC1iTjD2TzU -> ID là: mC1iTjD2TzU
-  const videoId = "mC1iTjD2TzU"; 
-
   // Xử lý bật/tắt nhạc mượt mà thông qua YouTube API ẩn
   useEffect(() => {
     if (iframeRef.current && iframeRef.current.contentWindow) {
@@ -576,9 +572,6 @@ function SakuraThemeEffect({ isMuted }: { isMuted: boolean }) {
 // ==========================================
 function RainThemeEffect({ isMuted }: { isMuted: boolean }) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
-
-  // Điền ID của video YouTube nhạc "W/n - 2 4" vào đây
-  const videoId = "xxxxxxxxxxx"; 
 
   // Xử lý bật/tắt nhạc mượt mà thông qua YouTube API ẩn
   useEffect(() => {
