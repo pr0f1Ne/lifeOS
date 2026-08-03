@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   GraduationCap, Clock, Calendar, CheckCircle, 
   Play, Pause, Square, Plus, MoreVertical,
   AlertTriangle, BrainCircuit, Target, BookOpen, ChevronRight,
-  FolderOpen, Bookmark, X, Filter
+  FolderOpen, Bookmark, X, Filter, Sparkles
 } from 'lucide-react';
 
 // ==========================================
@@ -13,7 +13,7 @@ type Course = {
   id: string; name: string; code: string; instructor: string; 
   credits: number; semester: string; progress: number; 
   score10: number | null; grade: string; 
-  attendance: number; studyHours: number; color: string; status: 'Active' | 'Archived'; 
+  attendance: number; studyHours: number; aimStudyHours: number; color: string; status: 'Active' | 'Archived'; 
 };
 type Assignment = { id: string; title: string; courseId: string; priority: 'High' | 'Medium' | 'Low'; deadline: string; status: 'Not Started' | 'In Progress' | 'Completed' | 'Overdue'; prevStatus?: 'Not Started' | 'In Progress' | 'Overdue'; estimatedTime: string; };
 type Exam = { id: string; title: string; courseId: string; date: string; type: 'Quiz' | 'Midterm' | 'Final' | 'Certification'; weight: number; prepProgress: number; };
@@ -54,44 +54,118 @@ const calculateGPA = (coursesList: Course[]) => {
 };
 
 // ==========================================
+// TÍCH HỢP GEMINI API
+// ==========================================
+const fetchGeminiAPI = async (prompt: string) => {
+  const rawKey = import.meta.env.VITE_GEMINI_API_KEY;
+  const apiKey = rawKey ? rawKey.replace(/['"]/g, '').trim() : ''; 
+  
+  if (!apiKey) {
+    console.error("VITE_GEMINI_API_KEY is not defined in .env file");
+    return null;
+  }
+  
+  try {
+    // BƯỚC 1: Lấy danh sách model
+    const modelsResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`);
+    const modelsData = await modelsResponse.json();
+
+    if (!modelsResponse.ok) {
+      console.error("❌ Lỗi khi lấy danh sách Model:", modelsData.error?.message);
+      return null;
+    }
+
+    const availableModels = modelsData.models || [];
+
+    // BƯỚC 2: Lọc thông minh
+    // Ưu tiên 1: Cố gắng lấy đúng gemini-1.5-flash
+    let targetModel = availableModels.find((m: any) => m.name === 'models/gemini-1.5-flash');
+    
+    // Ưu tiên 2: Nếu không có flash thì lấy pro
+    if (!targetModel) {
+      targetModel = availableModels.find((m: any) => m.name === 'models/gemini-1.5-pro');
+    }
+
+    // Ưu tiên 3: Lấy bừa 1 model gemini nhưng TUYỆT ĐỐI NÉ bản 2.5 (bản giới hạn)
+    if (!targetModel) {
+      targetModel = availableModels.find((m: any) => 
+        m.supportedGenerationMethods?.includes('generateContent') &&
+        m.name.includes('gemini') &&
+        !m.name.includes('2.5') // Lệnh cấm cửa bản 2.5
+      );
+    }
+
+    if (!targetModel) {
+      console.error("❌ Không tìm thấy model nào hợp lệ trong tài khoản của bạn.");
+      return null;
+    }
+
+    console.log("✅ Đã chốt sử dụng model an toàn:", targetModel.name);
+
+    // BƯỚC 3: Gọi API bằng model đã chốt
+    const generateResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/${targetModel.name}:generateContent?key=${apiKey}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+    });
+    
+    const data = await generateResponse.json();
+    
+    if (!generateResponse.ok) {
+      console.error("❌ Lỗi từ máy chủ Google API (khi tạo text):", data.error?.message || generateResponse.statusText);
+      return null; 
+    }
+
+    if (data.candidates && data.candidates.length > 0) {
+      return data.candidates[0].content.parts[0].text;
+    }
+    
+    return null;
+  } catch (error) {
+    console.error("❌ Lỗi mạng khi gọi Gemini API:", error);
+    return null;
+  }
+};
+
+// ==========================================
 // 2. MOCK DATA & STATE MANAGEMENT
 // ==========================================
 function useStudyData() {
   const [courses, setCourses] = useState<Course[]>([
-    { id: 'c25', name: 'Digital Marketing', code: 'MKT301', instructor: 'Prof. Davis', credits: 4, semester: 'Jan 27', progress: 40, score10: 8.3, grade: 'A-', attendance: 90, studyHours: 8, color: 'bg-blue-500', status: 'Active' },
-    { id: 'c26', name: 'Data Statistics', code: 'STA201', instructor: 'Dr. Alan', credits: 3, semester: 'Jan 27', progress: 80, score10: 8.8, grade: 'A', attendance: 100, studyHours: 15, color: 'bg-purple-500', status: 'Active' },
-    { id: 'c27', name: 'Machine Learning', code: 'CS501', instructor: 'Dr. Ng', credits: 4, semester: 'Jan 27', progress: 50, score10: null, grade: 'N/A', attendance: 95, studyHours: 20, color: 'bg-emerald-600', status: 'Active' },
-    { id: 'c28', name: 'Network Security', code: 'CS502', instructor: 'Prof. Rivest', credits: 3, semester: 'Jan 27', progress: 30, score10: null, grade: 'N/A', attendance: 100, studyHours: 10, color: 'bg-rose-600', status: 'Active' },
+    { id: 'c25', name: 'Digital Marketing', code: 'MKT301', instructor: 'Prof. Davis', credits: 4, semester: 'Jan 27', progress: 40, score10: 8.3, grade: 'A-', attendance: 90, studyHours: 8, aimStudyHours: 60, color: 'bg-blue-500', status: 'Active' },
+    { id: 'c26', name: 'Data Statistics', code: 'STA201', instructor: 'Dr. Alan', credits: 3, semester: 'Jan 27', progress: 80, score10: 8.8, grade: 'A', attendance: 100, studyHours: 15, aimStudyHours: 45, color: 'bg-purple-500', status: 'Active' },
+    { id: 'c27', name: 'Machine Learning', code: 'CS501', instructor: 'Dr. Ng', credits: 4, semester: 'Jan 27', progress: 50, score10: null, grade: 'N/A', attendance: 95, studyHours: 20, aimStudyHours: 60, color: 'bg-emerald-600', status: 'Active' },
+    { id: 'c28', name: 'Network Security', code: 'CS502', instructor: 'Prof. Rivest', credits: 3, semester: 'Jan 27', progress: 30, score10: null, grade: 'N/A', attendance: 100, studyHours: 10, aimStudyHours: 45, color: 'bg-rose-600', status: 'Active' },
 
-    { id: 'c21', name: 'Macroeconomics', code: 'ECO102', instructor: 'Dr. Keynes', credits: 3, semester: 'Jun 26', progress: 100, score10: 8.7, grade: 'A', attendance: 92, studyHours: 35, color: 'bg-emerald-500', status: 'Archived' },
-    { id: 'c22', name: 'Principles of Marketing', code: 'MKT201', instructor: 'Prof. Lee', credits: 3, semester: 'Jun 26', progress: 100, score10: 7.3, grade: 'B', attendance: 85, studyHours: 30, color: 'bg-blue-500', status: 'Archived' },
-    { id: 'c23', name: 'Academic Writing', code: 'ENG102', instructor: 'Dr. White', credits: 2, semester: 'Jun 26', progress: 100, score10: 8.1, grade: 'A-', attendance: 98, studyHours: 25, color: 'bg-rose-500', status: 'Archived' },
-    { id: 'c24', name: 'Operating Systems', code: 'CS401', instructor: 'Dr. Torvalds', credits: 4, semester: 'Jun 26', progress: 100, score10: 6.5, grade: 'B-', attendance: 80, studyHours: 55, color: 'bg-purple-500', status: 'Archived' },
+    { id: 'c21', name: 'Macroeconomics', code: 'ECO102', instructor: 'Dr. Keynes', credits: 3, semester: 'Jun 26', progress: 100, score10: 8.7, grade: 'A', attendance: 92, studyHours: 35, aimStudyHours: 45, color: 'bg-emerald-500', status: 'Archived' },
+    { id: 'c22', name: 'Principles of Marketing', code: 'MKT201', instructor: 'Prof. Lee', credits: 3, semester: 'Jun 26', progress: 100, score10: 7.3, grade: 'B', attendance: 85, studyHours: 30, aimStudyHours: 45, color: 'bg-blue-500', status: 'Archived' },
+    { id: 'c23', name: 'Academic Writing', code: 'ENG102', instructor: 'Dr. White', credits: 2, semester: 'Jun 26', progress: 100, score10: 8.1, grade: 'A-', attendance: 98, studyHours: 25, aimStudyHours: 30, color: 'bg-rose-500', status: 'Archived' },
+    { id: 'c24', name: 'Operating Systems', code: 'CS401', instructor: 'Dr. Torvalds', credits: 4, semester: 'Jun 26', progress: 100, score10: 6.5, grade: 'B-', attendance: 80, studyHours: 55, aimStudyHours: 60, color: 'bg-purple-500', status: 'Archived' },
 
-    { id: 'c17', name: 'Intro to Programming', code: 'CS101', instructor: 'Prof. Black', credits: 3, semester: 'Jan 26', progress: 100, score10: 9.1, grade: 'A+', attendance: 100, studyHours: 60, color: 'bg-indigo-500', status: 'Archived' },
-    { id: 'c18', name: 'Microeconomics', code: 'ECO101', instructor: 'Dr. Smith', credits: 3, semester: 'Jan 26', progress: 100, score10: 8.4, grade: 'A-', attendance: 90, studyHours: 30, color: 'bg-amber-600', status: 'Archived' },
-    { id: 'c19', name: 'Database Systems', code: 'CS301', instructor: 'Dr. Codd', credits: 4, semester: 'Jan 26', progress: 100, score10: 7.6, grade: 'B+', attendance: 85, studyHours: 50, color: 'bg-blue-400', status: 'Archived' },
-    { id: 'c20', name: 'Software Eng', code: 'CS302', instructor: 'Prof. Brooks', credits: 3, semester: 'Jan 26', progress: 100, score10: 8.0, grade: 'A-', attendance: 95, studyHours: 45, color: 'bg-rose-400', status: 'Archived' },
+    { id: 'c17', name: 'Intro to Programming', code: 'CS101', instructor: 'Prof. Black', credits: 3, semester: 'Jan 26', progress: 100, score10: 9.1, grade: 'A+', attendance: 100, studyHours: 60, aimStudyHours: 45, color: 'bg-indigo-500', status: 'Archived' },
+    { id: 'c18', name: 'Microeconomics', code: 'ECO101', instructor: 'Dr. Smith', credits: 3, semester: 'Jan 26', progress: 100, score10: 8.4, grade: 'A-', attendance: 90, studyHours: 30, aimStudyHours: 45, color: 'bg-amber-600', status: 'Archived' },
+    { id: 'c19', name: 'Database Systems', code: 'CS301', instructor: 'Dr. Codd', credits: 4, semester: 'Jan 26', progress: 100, score10: 7.6, grade: 'B+', attendance: 85, studyHours: 50, aimStudyHours: 60, color: 'bg-blue-400', status: 'Archived' },
+    { id: 'c20', name: 'Software Eng', code: 'CS302', instructor: 'Prof. Brooks', credits: 3, semester: 'Jan 26', progress: 100, score10: 8.0, grade: 'A-', attendance: 95, studyHours: 45, aimStudyHours: 45, color: 'bg-rose-400', status: 'Archived' },
 
-    { id: 'c13', name: 'Business Ethics', code: 'BUS101', instructor: 'Dr. Clark', credits: 2, semester: 'Jun 25', progress: 100, score10: 7.9, grade: 'B+', attendance: 88, studyHours: 20, color: 'bg-teal-500', status: 'Archived' },
-    { id: 'c14', name: 'Linear Algebra', code: 'MAT201', instructor: 'Dr. Nash', credits: 3, semester: 'Jun 25', progress: 100, score10: 8.5, grade: 'A', attendance: 95, studyHours: 42, color: 'bg-emerald-600', status: 'Archived' },
-    { id: 'c15', name: 'Algorithms', code: 'CS202', instructor: 'Prof. Knuth', credits: 4, semester: 'Jun 25', progress: 100, score10: 7.1, grade: 'B', attendance: 85, studyHours: 60, color: 'bg-indigo-600', status: 'Archived' },
-    { id: 'c16', name: 'Statistics', code: 'STA101', instructor: 'Dr. Fisher', credits: 3, semester: 'Jun 25', progress: 100, score10: 6.9, grade: 'B-', attendance: 92, studyHours: 35, color: 'bg-purple-600', status: 'Archived' },
+    { id: 'c13', name: 'Business Ethics', code: 'BUS101', instructor: 'Dr. Clark', credits: 2, semester: 'Jun 25', progress: 100, score10: 7.9, grade: 'B+', attendance: 88, studyHours: 20, aimStudyHours: 30, color: 'bg-teal-500', status: 'Archived' },
+    { id: 'c14', name: 'Linear Algebra', code: 'MAT201', instructor: 'Dr. Nash', credits: 3, semester: 'Jun 25', progress: 100, score10: 8.5, grade: 'A', attendance: 95, studyHours: 42, aimStudyHours: 45, color: 'bg-emerald-600', status: 'Archived' },
+    { id: 'c15', name: 'Algorithms', code: 'CS202', instructor: 'Prof. Knuth', credits: 4, semester: 'Jun 25', progress: 100, score10: 7.1, grade: 'B', attendance: 85, studyHours: 60, aimStudyHours: 60, color: 'bg-indigo-600', status: 'Archived' },
+    { id: 'c16', name: 'Statistics', code: 'STA101', instructor: 'Dr. Fisher', credits: 3, semester: 'Jun 25', progress: 100, score10: 6.9, grade: 'B-', attendance: 92, studyHours: 35, aimStudyHours: 45, color: 'bg-purple-600', status: 'Archived' },
 
-    { id: 'c9', name: 'General Psychology', code: 'PSY101', instructor: 'Dr. Miller', credits: 3, semester: 'Jan 25', progress: 100, score10: 8.6, grade: 'A', attendance: 96, studyHours: 35, color: 'bg-pink-500', status: 'Archived' },
-    { id: 'c10', name: 'Calculus II', code: 'MAT102', instructor: 'Dr. Gauss', credits: 4, semester: 'Jan 25', progress: 100, score10: 5.8, grade: 'C', attendance: 75, studyHours: 50, color: 'bg-red-500', status: 'Archived' },
-    { id: 'c11', name: 'Data Structures', code: 'CS201', instructor: 'Prof. Dijkstra', credits: 4, semester: 'Jan 25', progress: 100, score10: 8.1, grade: 'A-', attendance: 90, studyHours: 55, color: 'bg-blue-600', status: 'Archived' },
-    { id: 'c12', name: 'Chemistry I', code: 'CHE101', instructor: 'Dr. Curie', credits: 3, semester: 'Jan 25', progress: 100, score10: 7.4, grade: 'B', attendance: 82, studyHours: 30, color: 'bg-yellow-500', status: 'Archived' },
+    { id: 'c9', name: 'General Psychology', code: 'PSY101', instructor: 'Dr. Miller', credits: 3, semester: 'Jan 25', progress: 100, score10: 8.6, grade: 'A', attendance: 96, studyHours: 35, aimStudyHours: 45, color: 'bg-pink-500', status: 'Archived' },
+    { id: 'c10', name: 'Calculus II', code: 'MAT102', instructor: 'Dr. Gauss', credits: 4, semester: 'Jan 25', progress: 100, score10: 5.8, grade: 'C', attendance: 75, studyHours: 50, aimStudyHours: 60, color: 'bg-red-500', status: 'Archived' },
+    { id: 'c11', name: 'Data Structures', code: 'CS201', instructor: 'Prof. Dijkstra', credits: 4, semester: 'Jan 25', progress: 100, score10: 8.1, grade: 'A-', attendance: 90, studyHours: 55, aimStudyHours: 60, color: 'bg-blue-600', status: 'Archived' },
+    { id: 'c12', name: 'Chemistry I', code: 'CHE101', instructor: 'Dr. Curie', credits: 3, semester: 'Jan 25', progress: 100, score10: 7.4, grade: 'B', attendance: 82, studyHours: 30, aimStudyHours: 45, color: 'bg-yellow-500', status: 'Archived' },
 
-    { id: 'c5', name: 'World History', code: 'HIS101', instructor: 'Prof. Adams', credits: 3, semester: 'Jun 24', progress: 100, score10: 7.2, grade: 'B', attendance: 80, studyHours: 28, color: 'bg-orange-500', status: 'Archived' },
-    { id: 'c6', name: 'Calculus I', code: 'MAT101', instructor: 'Dr. Gauss', credits: 4, semester: 'Jun 24', progress: 100, score10: 6.2, grade: 'C+', attendance: 85, studyHours: 40, color: 'bg-purple-500', status: 'Archived' },
-    { id: 'c7', name: 'Intro to CS', code: 'CS100', instructor: 'Dr. Turing', credits: 3, semester: 'Jun 24', progress: 100, score10: 8.8, grade: 'A', attendance: 92, studyHours: 45, color: 'bg-indigo-500', status: 'Archived' },
-    { id: 'c8', name: 'Physics I', code: 'PHY101', instructor: 'Dr. Bohr', credits: 4, semester: 'Jun 24', progress: 100, score10: 7.8, grade: 'B+', attendance: 88, studyHours: 38, color: 'bg-teal-500', status: 'Archived' },
+    { id: 'c5', name: 'World History', code: 'HIS101', instructor: 'Prof. Adams', credits: 3, semester: 'Jun 24', progress: 100, score10: 7.2, grade: 'B', attendance: 80, studyHours: 28, aimStudyHours: 45, color: 'bg-orange-500', status: 'Archived' },
+    { id: 'c6', name: 'Calculus I', code: 'MAT101', instructor: 'Dr. Gauss', credits: 4, semester: 'Jun 24', progress: 100, score10: 6.2, grade: 'C+', attendance: 85, studyHours: 40, aimStudyHours: 60, color: 'bg-purple-500', status: 'Archived' },
+    { id: 'c7', name: 'Intro to CS', code: 'CS100', instructor: 'Dr. Turing', credits: 3, semester: 'Jun 24', progress: 100, score10: 8.8, grade: 'A', attendance: 92, studyHours: 45, aimStudyHours: 45, color: 'bg-indigo-500', status: 'Archived' },
+    { id: 'c8', name: 'Physics I', code: 'PHY101', instructor: 'Dr. Bohr', credits: 4, semester: 'Jun 24', progress: 100, score10: 7.8, grade: 'B+', attendance: 88, studyHours: 38, aimStudyHours: 60, color: 'bg-teal-500', status: 'Archived' },
 
-    { id: 'c1', name: 'Intro to Philosophy', code: 'PHI101', instructor: 'Dr. Kant', credits: 3, semester: 'Jan 24', progress: 100, score10: 8.2, grade: 'A-', attendance: 85, studyHours: 22, color: 'bg-emerald-500', status: 'Archived' },
-    { id: 'c2', name: 'Basic Math', code: 'MAT100', instructor: 'Dr. Euler', credits: 4, semester: 'Jan 24', progress: 100, score10: 7.6, grade: 'B+', attendance: 90, studyHours: 35, color: 'bg-blue-500', status: 'Archived' },
-    { id: 'c3', name: 'English Comp', code: 'ENG101', instructor: 'Prof. Poe', credits: 3, semester: 'Jan 24', progress: 100, score10: 6.8, grade: 'B-', attendance: 95, studyHours: 20, color: 'bg-rose-500', status: 'Archived' },
-    { id: 'c4', name: 'Physical Edu I', code: 'PE101', instructor: 'Coach Jim', credits: 1, semester: 'Jan 24', progress: 100, score10: 9.5, grade: 'A+', attendance: 100, studyHours: 5, color: 'bg-amber-500', status: 'Archived' },
+    { id: 'c1', name: 'Intro to Philosophy', code: 'PHI101', instructor: 'Dr. Kant', credits: 3, semester: 'Jan 24', progress: 100, score10: 8.2, grade: 'A-', attendance: 85, studyHours: 22, aimStudyHours: 45, color: 'bg-emerald-500', status: 'Archived' },
+    { id: 'c2', name: 'Basic Math', code: 'MAT100', instructor: 'Dr. Euler', credits: 4, semester: 'Jan 24', progress: 100, score10: 7.6, grade: 'B+', attendance: 90, studyHours: 35, aimStudyHours: 60, color: 'bg-blue-500', status: 'Archived' },
+    { id: 'c3', name: 'English Comp', code: 'ENG101', instructor: 'Prof. Poe', credits: 3, semester: 'Jan 24', progress: 100, score10: 6.8, grade: 'B-', attendance: 95, studyHours: 20, aimStudyHours: 45, color: 'bg-rose-500', status: 'Archived' },
+    { id: 'c4', name: 'Physical Edu I', code: 'PE101', instructor: 'Coach Jim', credits: 1, semester: 'Jan 24', progress: 100, score10: 9.5, grade: 'A+', attendance: 100, studyHours: 5, aimStudyHours: 15, color: 'bg-amber-500', status: 'Archived' },
   ]);
 
   const [assignments, setAssignments] = useState<Assignment[]>([
@@ -120,7 +194,6 @@ function useStudyData() {
 
   const cumulativeGPA = useMemo(() => calculateGPA(courses), [courses]);
   
-  // Tính tổng số giờ học dựa vào data của khóa học
   const totalStudyHours = useMemo(() => {
     return courses.reduce((sum, c) => sum + (c.studyHours || 0), 0);
   }, [courses]);
@@ -145,13 +218,21 @@ export default function StudyDashboard() {
   const data = useStudyData();
   const [activeTab, setActiveTab] = useState<'dashboard' | 'courses' | 'assignments' | 'sessions' | 'notes'>('dashboard');
   
+  // Custom Toast Popup State
+  const [toast, setToast] = useState<{show: boolean, msg: string}>({show: false, msg: ''});
+  const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showToast = (msg: string) => {
+    if(toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
+    setToast({show: true, msg});
+    toastTimeoutRef.current = setTimeout(() => setToast({show: false, msg: ''}), 4500);
+  };
+
   // Semester State
   const [currentSemester, setCurrentSemester] = useState('Jan 27');
 
-  // Xác định index ngày hiện tại cho Bar Chart (Thứ 2 = 0, Chủ nhật = 6)
   const todayIndex = useMemo(() => (new Date().getDay() + 6) % 7, []);
 
-  // Lấy danh sách các kỳ học đã có
   const semestersList = useMemo(() => {
     const sems = new Set<string>();
     data.courses.forEach(c => {
@@ -168,7 +249,16 @@ export default function StudyDashboard() {
   const currentSemesterStudyHours = useMemo(() => {
     return currentSemesterCourses.reduce((sum, c) => sum + (c.studyHours || 0), 0);
   }, [currentSemesterCourses]);
-  // Logic tự động tính toán GPA của các học kỳ để vẽ biểu đồ
+
+  const currentSemesterAimHours = useMemo(() => {
+    return currentSemesterCourses.reduce((sum, c) => sum + (c.aimStudyHours || 0), 0);
+  }, [currentSemesterCourses]);
+
+  useEffect(() => {
+    localStorage.setItem('lifeos_totalStudyHours', currentSemesterStudyHours.toString());
+    localStorage.setItem('lifeos_totalAimStudyHours', currentSemesterAimHours.toString());
+  }, [currentSemesterStudyHours, currentSemesterAimHours]);
+
   const gpaTrend = useMemo(() => {
     const sems = ['Jan 24', 'Jun 24', 'Jan 25', 'Jun 25', 'Jan 26', 'Jun 26', 'Jan 27'];
     let lastValidGpa = 0;
@@ -191,32 +281,46 @@ export default function StudyDashboard() {
     });
   }, [data.courses]);
 
-  // Mô phỏng AI Gemini phân tích dựa trên Data của người dùng
-  const aiInsights = useMemo(() => {
-    const insights = [];
-    const upcoming = data.assignments.filter(a => a.status !== 'Completed').length;
-    const gpa = data.kpis.gpa.current;
+  // ==========================================
+  // REAL GEMINI API DÀNH CHO ACADEMIC INSIGHTS
+  // ==========================================
+  const [aiInsights, setAiInsights] = useState<string[]>([
+    "Đang phân tích dữ liệu học tập của bạn bằng Gemini AI..."
+  ]);
 
-    insights.push(`✨ Gemini AI: GPA hiện tại của bạn đạt ${gpa}/4.00, xu hướng đang rất tích cực. Hãy duy trì lịch học ổn định nhé!`);
+  useEffect(() => {
+    const fetchInsights = async () => {
+      const gpa = data.kpis.gpa.current;
+      const upcoming = data.assignments.filter(a => a.status !== 'Completed').length;
+      const active = data.kpis.activeCourses;
+      
+      const prompt = `Bạn là trợ lý ảo Gemini AI trong một ứng dụng quản lý học tập. Dữ liệu của tôi hiện tại: GPA tích lũy là ${gpa}/4.00, đang học ${active} môn học và có ${upcoming} bài tập chưa làm. Hãy viết chính xác 3 câu ngắn gọn phân tích hiệu suất và đưa ra lời khuyên. Hãy viết dưới dạng 3 dòng văn bản riêng biệt (không dùng ký tự gạch đầu dòng hay đánh số ở đầu câu), thân thiện, xưng "Gemini AI" và "bạn". Không viết thêm phần mở bài hay kết bài.`;
+      
+      const result = await fetchGeminiAPI(prompt);
+      
+      if (result) {
+        // Tách dòng và lọc dòng rỗng
+        const lines = result.split('\n').filter((l: string) => l.trim().length > 0).slice(0, 3);
+        setAiInsights(lines);
+      } else {
+        // Fallback nếu lỗi kết nối
+        setAiInsights([
+          `✨ Gemini AI: GPA hiện tại của bạn đạt ${gpa}/4.00.`,
+          `📊 Phân tích: Bạn đang có ${upcoming} bài tập chưa hoàn thành.`,
+          `🚀 Gợi ý: Hãy phân bổ thời gian hợp lý nhé!`
+        ]);
+      }
+    };
     
-    if (upcoming > 0) {
-      insights.push(`📊 Phân tích: Bạn đang có ${upcoming} bài tập chưa hoàn thành. AI khuyên bạn nên phân bổ 40% study time hôm nay cho môn có priority High sớm nhất.`);
-    } else {
-      insights.push(`📊 Phân tích: Bạn đã hoàn thành xuất sắc các bài tập tuần này. Đây là thời điểm tuyệt vời để tự học (Self-Study) các kỹ năng mở rộng.`);
-    }
+    // Gọi API khi dashboard mount hoặc data thay đổi
+    fetchInsights();
+  }, [data.kpis.gpa.current, data.assignments.length, data.kpis.activeCourses]);
 
-    insights.push(`🚀 Gợi ý: Biểu đồ cho thấy bạn thường học rất ít vào cuối tuần. Hãy thử học nhẹ nhàng 1-2 tiếng vào Chủ Nhật để kiến thức không bị "nguội".`);
-
-    return insights;
-  }, [data.assignments, data.kpis.gpa.current]);
-
-  // Timer & Session State
   const [isTimerActive, setIsTimerActive] = useState(false);
   const [timerSeconds, setTimerSeconds] = useState(0);
   const [selectedCourseId, setSelectedCourseId] = useState<string>('');
   const [selectedTaskId, setSelectedTaskId] = useState<string>(''); 
 
-  // Modals & Dropdowns State
   const [showSemesterModal, setShowSemesterModal] = useState(false);
   const [showCourseModal, setShowCourseModal] = useState(false);
   const [showTaskModal, setShowTaskModal] = useState(false);
@@ -231,6 +335,10 @@ export default function StudyDashboard() {
   const [activeCourseDropdown, setActiveCourseDropdown] = useState<string | null>(null);
   const [editingCourse, setEditingCourse] = useState<Course | null>(null);
   const [taskFilter, setTaskFilter] = useState({ priority: 'All', status: 'All' });
+
+  // State Loadings cho các nút Ask Gemini
+  const [isGeminiLoadingCreate, setIsGeminiLoadingCreate] = useState(false);
+  const [isGeminiLoadingEdit, setIsGeminiLoadingEdit] = useState(false);
 
   useEffect(() => {
     let interval: any = null;
@@ -265,7 +373,6 @@ export default function StudyDashboard() {
 
     const hoursEarned = Number((timerSeconds / 3600).toFixed(2));
     
-    // Cập nhật studyHours cho môn học
     data.setCourses(prev => prev.map(course => 
       course.id === selectedCourseId ? { ...course, studyHours: course.studyHours + hoursEarned } : course
     ));
@@ -280,7 +387,7 @@ export default function StudyDashboard() {
     setTimerSeconds(0);
     setSelectedCourseId('');
     setSelectedTaskId('');
-    alert(`Đã lưu ${hoursEarned} giờ học thành công!`);
+    showToast(`Đã lưu ${hoursEarned} giờ học thành công!`);
     setActiveTab('dashboard'); 
   };
 
@@ -304,6 +411,14 @@ export default function StudyDashboard() {
 
   return (
     <div className="relative min-h-full rounded-2xl overflow-hidden bg-[#FE9EC7]/10 dark:bg-slate-950 text-slate-800 dark:text-white flex flex-col font-sans transition-colors duration-500">
+      
+      {/* Toast Notification Custom UI */}
+      {toast.show && (
+        <div className="fixed top-8 left-1/2 -translate-x-1/2 z-[9999] bg-gradient-to-r from-blue-500 to-indigo-500 text-white px-6 py-3 rounded-2xl shadow-2xl animate-in slide-in-from-top-5 font-bold flex items-center gap-2 backdrop-blur-md border border-white/20">
+          <Sparkles size={18} className="text-yellow-300" /> {toast.msg}
+        </div>
+      )}
+
       <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?q=80&w=2000&auto=format&fit=crop')] bg-cover bg-center opacity-5 mix-blend-multiply dark:opacity-10 dark:mix-blend-normal transition-opacity duration-500"></div>
       
       <div className="relative z-10 flex flex-col h-full h-[calc(100vh-100px)] overflow-y-auto">
@@ -342,10 +457,9 @@ export default function StudyDashboard() {
           {/* TAB 1: DASHBOARD OVERVIEW */}
           {activeTab === 'dashboard' && (
             <div className="space-y-6 animate-in fade-in zoom-in-95 duration-300">
-              {/* Thống kê đồng bộ động */}
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
                 <SummaryCard title="Cumulative GPA" value={`${data.kpis.gpa.current}`} sub="/ 4.00" icon={<Target className="text-pink-500 dark:text-blue-400"/>} />
-                <SummaryCard title="Total Study Hours" value={`${currentSemesterStudyHours.toFixed(2)}h`} sub="Current Semester" icon={<Clock className="text-emerald-500 dark:text-emerald-400"/>} />
+                <SummaryCard title="Total Study Hours" value={`${currentSemesterStudyHours.toFixed(2)}h`} sub={`Target: ${currentSemesterAimHours}h`} icon={<Clock className="text-emerald-500 dark:text-emerald-400"/>} />
                 <SummaryCard title="Active Courses" value={`${data.kpis.activeCourses}`} icon={<BookOpen className="text-purple-500 dark:text-purple-400"/>} />
                 <SummaryCard title="Pending Deadlines" value={`${data.kpis.upcomingDeadlines}`} icon={<AlertTriangle className="text-rose-500 dark:text-rose-400"/>} />
                 <SummaryCard title="Completed Assignments" value={`${data.kpis.assignmentsRatio.completed}`} icon={<CheckCircle className="text-amber-500 dark:text-amber-400"/>} />
@@ -532,7 +646,13 @@ export default function StudyDashboard() {
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                      {semCourses.map(course => (
+                      {semCourses.map(course => {
+                        // LOGIC PROGRESS THEO TỶ LỆ HỌC / AIM
+                        const calculatedProgress = course.aimStudyHours > 0 
+                          ? Math.min(100, Math.round((course.studyHours / course.aimStudyHours) * 100)) 
+                          : 0;
+
+                        return (
                         <div key={course.id} className={`bg-white dark:bg-slate-900/60 border border-[#FE9EC7]/50 dark:border-slate-700 shadow-sm dark:shadow-none transition-all rounded-2xl overflow-hidden group ${isCurrent ? 'opacity-100' : 'opacity-60 hover:opacity-100'}`}>
                           <div className={`h-2 w-full ${course.color} ${!isCurrent ? 'grayscale' : ''}`}></div>
                           
@@ -568,23 +688,25 @@ export default function StudyDashboard() {
                               <div className="bg-pink-50 dark:bg-slate-800/50 p-3 rounded-xl border border-pink-100 dark:border-slate-700/50 relative overflow-hidden transition-colors">
                                 <div className={`absolute inset-0 opacity-10 ${course.color}`}></div>
                                 <p className="text-[10px] uppercase text-slate-500 font-bold mb-1 relative z-10">Study Hours</p>
-                                <p className={`text-lg font-black relative z-10 transition-colors ${isCurrent ? 'text-slate-800 dark:text-white' : 'text-slate-600 dark:text-slate-400'}`}>{course.studyHours ? course.studyHours.toFixed(2) : '0.00'}h</p>
+                                <p className={`text-lg font-black relative z-10 transition-colors ${isCurrent ? 'text-slate-800 dark:text-white' : 'text-slate-600 dark:text-slate-400'}`}>
+                                  {course.studyHours ? course.studyHours.toFixed(1) : '0'} <span className="text-xs font-bold text-slate-400">/ {course.aimStudyHours}</span>
+                                </p>
                               </div>
                             </div>
 
                             <div>
                               <div className="flex justify-between text-xs font-bold text-slate-500 dark:text-slate-400 mb-2 transition-colors">
                                 <span>{isCurrent ? 'Course Progress' : 'Completed'}</span>
-                                <span>{course.progress}%</span>
+                                <span>{calculatedProgress}%</span>
                               </div>
                               <div className="w-full bg-pink-100 dark:bg-slate-800 rounded-full h-2 transition-colors">
-                                <div className={`h-2 rounded-full ${isCurrent ? course.color : 'bg-slate-400 dark:bg-slate-600'}`} style={{ width: `${course.progress}%` }}></div>
+                                <div className={`h-2 rounded-full ${isCurrent ? course.color : 'bg-slate-400 dark:bg-slate-600'}`} style={{ width: `${calculatedProgress}%` }}></div>
                               </div>
                             </div>
                             
                           </div>
                         </div>
-                      ))}
+                      )})}
                     </div>
                   </div>
                 );
@@ -811,12 +933,13 @@ export default function StudyDashboard() {
             }
 
             const studyHours = parseFloat(e.target.studyHours?.value) || 0;
+            const aimStudyHours = parseFloat(e.target.aimStudyHours?.value) || 45;
 
             const newCourse: Course = {
               id: `c${Date.now()}`, name: e.target.name.value, code: e.target.code.value,
               instructor: e.target.instructor.value, credits: parseInt(e.target.credits.value),
               semester: currentSemester, progress: finalScore ? 100 : 0, 
-              score10: finalScore, grade: computedGrade, attendance: 100, studyHours: studyHours,
+              score10: finalScore, grade: computedGrade, attendance: 100, studyHours: studyHours, aimStudyHours: aimStudyHours,
               color: ['bg-emerald-500', 'bg-blue-500', 'bg-purple-500', 'bg-rose-500', 'bg-amber-500'][Math.floor(Math.random()*5)], status: 'Active'
             };
             data.setCourses(prev => [...prev, newCourse]);
@@ -826,6 +949,35 @@ export default function StudyDashboard() {
             <div className="grid grid-cols-2 gap-4">
               <div><label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">Course Code</label><input required name="code" type="text" className="w-full bg-pink-50 dark:bg-slate-900 border border-pink-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-pink-500 dark:focus:border-blue-500 outline-none transition-colors" placeholder="e.g. CS201"/></div>
               <div><label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">Credits</label><input required name="credits" type="number" min="1" max="5" defaultValue="3" className="w-full bg-pink-50 dark:bg-slate-900 border border-pink-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-pink-500 dark:focus:border-blue-500 outline-none transition-colors"/></div>
+            </div>
+            <div>
+              <label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">Aim Study Hours (Mục tiêu)</label>
+              <div className="flex gap-2">
+                <input id="createAimInput" required name="aimStudyHours" type="number" min="1" defaultValue="45" className="w-full bg-pink-50 dark:bg-slate-900 border border-pink-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-pink-500 dark:focus:border-blue-500 outline-none transition-colors" />
+                
+                {/* NÚT HỎI GEMINI */}
+                <button type="button" disabled={isGeminiLoadingCreate} onClick={async () => {
+                  setIsGeminiLoadingCreate(true);
+                  const name = (document.querySelector('input[name="name"]') as HTMLInputElement)?.value || 'Môn học này';
+                  const credits = parseInt((document.querySelector('input[name="credits"]') as HTMLInputElement)?.value || '3');
+                  
+                  const prompt = `Tôi chuẩn bị học môn "${name}" (${credits} tín chỉ). Tính theo khối lượng đại học, tôi nên dành tổng cộng bao nhiêu giờ tự học trong suốt học kỳ để đạt kết quả xuất sắc? Chỉ trả về duy nhất 1 số nguyên (ví dụ: 60), không giải thích thêm.`;
+                  
+                  const response = await fetchGeminiAPI(prompt);
+                  let suggested = credits * 15; // Fallback
+                  
+                  if (response && !isNaN(parseInt(response))) {
+                    suggested = parseInt(response);
+                  }
+                  
+                  const input = document.getElementById('createAimInput') as HTMLInputElement;
+                  if(input) input.value = suggested.toString();
+                  setIsGeminiLoadingCreate(false);
+                  showToast(`Theo Gemini phân tích, môn học này cần ${suggested} giờ để có hiệu suất học tập tốt nhất`);
+                }} className="px-3 bg-gradient-to-r from-blue-500 to-indigo-500 text-white text-xs font-bold rounded-xl whitespace-nowrap hover:shadow-lg transition-all disabled:opacity-50">
+                  {isGeminiLoadingCreate ? 'Đang hỏi...' : '✨ Ask Gemini'}
+                </button>
+              </div>
             </div>
             <div><label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">Instructor</label><input required name="instructor" type="text" className="w-full bg-pink-50 dark:bg-slate-900 border border-pink-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-pink-500 dark:focus:border-blue-500 outline-none transition-colors" placeholder="e.g. Dr. Jane"/></div>
             <div className="grid grid-cols-2 gap-4">
@@ -853,19 +1005,48 @@ export default function StudyDashboard() {
             }
 
             const newStudyHours = parseFloat(e.target.studyHours.value) || 0;
+            const newAimStudyHours = parseFloat(e.target.aimStudyHours.value) || 45;
 
             data.setCourses(prev => prev.map(c => c.id === editingCourse.id ? { 
               ...c, 
               name: e.target.name.value, 
               score10: newScore10, 
               grade: newGrade,
-              studyHours: newStudyHours
+              studyHours: newStudyHours,
+              aimStudyHours: newAimStudyHours
             } : c));
             setEditingCourse(null);
           }} className="space-y-4">
             <div>
               <label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">Course Name</label>
               <input required name="name" defaultValue={editingCourse.name} type="text" className="w-full bg-pink-50 dark:bg-slate-900 border border-pink-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-pink-500 dark:focus:border-blue-500 outline-none transition-colors" />
+            </div>
+            <div>
+              <label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">Aim Study Hours (Mục tiêu)</label>
+              <div className="flex gap-2">
+                <input id="editAimInput" required name="aimStudyHours" type="number" min="1" defaultValue={editingCourse.aimStudyHours} className="w-full bg-pink-50 dark:bg-slate-900 border border-pink-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-pink-500 dark:focus:border-blue-500 outline-none transition-colors" />
+                
+                {/* NÚT HỎI GEMINI KHI CHỈNH SỬA */}
+                <button type="button" disabled={isGeminiLoadingEdit} onClick={async () => {
+                  setIsGeminiLoadingEdit(true);
+                  const name = (document.querySelector('input[name="name"]') as HTMLInputElement)?.value || editingCourse.name;
+                  const prompt = `Tôi đang học môn "${name}" (${editingCourse.credits} tín chỉ). Tính theo khối lượng đại học, tôi nên dành tổng cộng bao nhiêu giờ tự học trong suốt học kỳ để đạt kết quả xuất sắc? Chỉ trả về duy nhất 1 số nguyên (ví dụ: 60), không giải thích thêm.`;
+                  
+                  const response = await fetchGeminiAPI(prompt);
+                  let suggested = editingCourse.credits * 15;
+                  
+                  if (response && !isNaN(parseInt(response))) {
+                    suggested = parseInt(response);
+                  }
+
+                  const input = document.getElementById('editAimInput') as HTMLInputElement;
+                  if(input) input.value = suggested.toString();
+                  setIsGeminiLoadingEdit(false);
+                  showToast(`Theo Gemini phân tích, môn học này cần ${suggested} giờ để có hiệu suất học tập tốt nhất`);
+                }} className="px-3 bg-gradient-to-r from-blue-500 to-indigo-500 text-white text-xs font-bold rounded-xl whitespace-nowrap hover:shadow-lg transition-all disabled:opacity-50">
+                  {isGeminiLoadingEdit ? 'Đang hỏi...' : '✨ Ask Gemini'}
+                </button>
+              </div>
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>

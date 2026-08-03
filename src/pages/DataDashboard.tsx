@@ -1,10 +1,11 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { 
   Activity, Clock, Flame, Target, X
 } from 'lucide-react';
 
 export default function DataDashboard() {
   const [timeFilter, setTimeFilter] = useState<'Today' | 'This Week' | 'This Month' | 'This Year'>('This Week');
+  
   // Logic xác định thời điểm trong ngày
   const currentHour = new Date().getHours();
   let timeOfDay = "buổi tối";
@@ -15,18 +16,27 @@ export default function DataDashboard() {
   } else if (currentHour >= 13 && currentHour < 18) {
     timeOfDay = "buổi chiều";
   }
-  // --- STATE: QUẢN LÝ TASK HÔM NAY ---
+
+  // Khởi tạo các mốc thời gian để test filter
+  const todayStr = new Date().toISOString().split('T')[0];
+  const getPastDateStr = (days: number) => {
+      const d = new Date();
+      d.setDate(d.getDate() - days);
+      return d.toISOString().split('T')[0];
+  };
+
+  // --- STATE: QUẢN LÝ TASK (BỔ SUNG THÊM THUỘC TÍNH DATE) ---
   const [tasks] = useState([
-    { id: 't-1', title: 'Hoàn thành Database CEX', time: '09:00 AM', category: 'Work', completed: true },
-    { id: 't-2', title: 'Ôn tập Mô hình Black-Litterman', time: '02:00 PM', category: 'Study', completed: false },
-    { id: 't-3', title: 'Chạy bộ 3km duy trì thói quen', time: '05:30 PM', category: 'Grow', completed: false },
-    { id: 't-4', title: 'Đọc tài liệu React', time: '08:00 PM', category: 'Study', completed: true },
-    { id: 't-5', title: 'Họp nhóm đồ án', time: '10:00 AM', category: 'Work', completed: false },
+    { id: 't-1', title: 'Hoàn thành Database CEX', time: '09:00 AM', category: 'Work', completed: true, date: todayStr },
+    { id: 't-2', title: 'Ôn tập Mô hình Black-Litterman', time: '02:00 PM', category: 'Study', completed: false, date: todayStr },
+    { id: 't-3', title: 'Chạy bộ 3km duy trì thói quen', time: '05:30 PM', category: 'Grow', completed: false, date: getPastDateStr(2) },
+    { id: 't-4', title: 'Đọc tài liệu React', time: '08:00 PM', category: 'Study', completed: true, date: getPastDateStr(15) },
+    { id: 't-5', title: 'Họp nhóm đồ án', time: '10:00 AM', category: 'Work', completed: false, date: todayStr },
   ]);
 
   const [isTasksModalOpen, setIsTasksModalOpen] = useState(false);
 
-  // Sắp xếp task: Chưa hoàn thành lên trước, hoàn thành đẩy xuống dưới
+  // Sắp xếp task hiển thị ra màn hình
   const sortedTasks = useMemo(() => {
     return [...tasks].sort((a, b) => {
       if (a.completed === b.completed) return 0;
@@ -34,13 +44,59 @@ export default function DataDashboard() {
     });
   }, [tasks]);
 
-  // Lấy 3 task hiển thị ở Card ngoài
   const top3Tasks = sortedTasks.slice(0, 3);
+
+  // --- LOGIC: TÍNH TOÁN TASK THEO BỘ LỌC THỜI GIAN ---
+  const filteredTasksForKPI = useMemo(() => {
+    const now = new Date();
+    return tasks.filter(task => {
+      const taskDate = new Date(task.date);
+      if (timeFilter === 'Today') {
+        return taskDate.toDateString() === now.toDateString();
+      } else if (timeFilter === 'This Week') {
+        const diffTime = Math.abs(now.getTime() - taskDate.getTime());
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        return diffDays <= 7;
+      } else if (timeFilter === 'This Month') {
+        return taskDate.getMonth() === now.getMonth() && taskDate.getFullYear() === now.getFullYear();
+      } else if (timeFilter === 'This Year') {
+        return taskDate.getFullYear() === now.getFullYear();
+      }
+      return true;
+    });
+  }, [tasks, timeFilter]);
+
+  const completedTasksCount = filteredTasksForKPI.filter(t => t.completed).length;
+  const totalFilteredTasks = filteredTasksForKPI.length;
+  const taskCompletionPercent = totalFilteredTasks > 0 ? Math.round((completedTasksCount / totalFilteredTasks) * 100) : 0;
+
+  // --- LOGIC: ĐỒNG BỘ DỮ LIỆU TỪ LOCAL STORAGE ---
+  const [streak, setStreak] = useState(1);
+  const [actualStudyHours, setActualStudyHours] = useState(0);
+  const [aimStudyHours, setAimStudyHours] = useState(20);
+
+  useEffect(() => {
+    const handleStorageChange = () => {
+      // Lấy Streak thực tế từ PersonalDashboard
+      const savedStreak = localStorage.getItem('lifeos_streak');
+      if (savedStreak) setStreak(parseInt(savedStreak, 10));
+
+      // Lấy giờ học từ StudyDashboard
+      const savedStudyHours = localStorage.getItem('lifeos_totalStudyHours');
+      if (savedStudyHours) setActualStudyHours(parseFloat(savedStudyHours));
+
+      const savedAimHours = localStorage.getItem('lifeos_totalAimStudyHours');
+      if (savedAimHours) setAimStudyHours(parseFloat(savedAimHours));
+    };
+
+    handleStorageChange();
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, []);
 
   return (
     <div className="relative min-h-full rounded-2xl overflow-hidden bg-[#FE9EC7]/10 dark:bg-slate-950 text-slate-800 dark:text-white flex flex-col font-sans transition-colors duration-500">
       
-      {/* Background Image Đồng bộ */}
       <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?q=80&w=2000&auto=format&fit=crop')] bg-cover bg-center opacity-5 mix-blend-multiply dark:opacity-10 dark:mix-blend-normal transition-opacity duration-500"></div>
 
       <div className="relative z-10 p-6 md:p-8 flex flex-col h-full space-y-8 overflow-y-auto custom-scrollbar">
@@ -54,7 +110,6 @@ export default function DataDashboard() {
             </p>
           </div>
 
-          {/* Dashboard Filter (Today, Week, Month, Year) */}
           <div className="flex bg-white/80 dark:bg-slate-900 border border-[#FE9EC7]/50 dark:border-slate-800 p-1.5 rounded-2xl shadow-sm dark:shadow-none transition-colors">
             {(['Today', 'This Week', 'This Month', 'This Year'] as const).map((filter) => (
               <button
@@ -85,9 +140,9 @@ export default function DataDashboard() {
           />
           
           <KPICard 
-            title="Goal Completion" 
-            value="8/10" 
-            change="Đạt 80% chỉ tiêu" 
+            title="Task Completion" 
+            value={`${completedTasksCount} / ${totalFilteredTasks}`} 
+            change={`Đạt ${taskCompletionPercent}% hoàn thành`} 
             isPositive={true}
             icon={<Target className="text-emerald-500 dark:text-emerald-400" size={22} />}
             gradient="bg-emerald-50 dark:bg-transparent dark:from-emerald-500/10 dark:to-teal-500/10 border-emerald-100 dark:border-emerald-500/20"
@@ -95,8 +150,8 @@ export default function DataDashboard() {
 
           <KPICard 
             title="Study Hours" 
-            value="18.5 hrs" 
-            change="Mục tiêu: 20 hrs/tuần" 
+            value={`${actualStudyHours.toFixed(1)} hrs`} 
+            change={`Mục tiêu: ${aimStudyHours} hrs`} 
             isPositive={true}
             icon={<Clock className="text-amber-500 dark:text-amber-400" size={22} />}
             gradient="bg-amber-50 dark:bg-transparent dark:from-amber-500/15 dark:to-orange-500/15 border-amber-100 dark:border-amber-500/20"
@@ -104,8 +159,8 @@ export default function DataDashboard() {
 
           <KPICard 
             title="Current Streak" 
-            value="14 Days" 
-            change="Kỷ lục cá nhân: 21 ngày" 
+            value={`${streak} Days`} 
+            change="Kiên trì là chìa khóa thành công" 
             isPositive={true}
             icon={<Flame className="text-rose-500 dark:text-rose-400" size={22} />}
             gradient="bg-rose-50 dark:bg-transparent dark:from-rose-500/10 dark:to-pink-500/10 border-rose-100 dark:border-rose-500/20"
@@ -119,7 +174,7 @@ export default function DataDashboard() {
           {/* Cột Trái & Giữa: Analytics & Charts (2 cols) */}
           <div className="lg:col-span-2 space-y-6 flex flex-col">
             
-            {/* Stacked Bar Chart (Study, Work, Personal Flow) */}
+            {/* Stacked Bar Chart */}
             <div className="bg-white/80 dark:bg-slate-900/60 backdrop-blur-xl border border-[#FE9EC7]/50 dark:border-slate-800/80 rounded-3xl p-6 shadow-sm dark:shadow-xl transition-colors">
               <div className="flex justify-between items-start mb-6">
                 <div>
@@ -208,7 +263,7 @@ export default function DataDashboard() {
 
           </div>
 
-          {/* Cột Phải: Today's Schedule (Tự động scale) */}
+          {/* Cột Phải: Today's Schedule */}
           <div className="flex flex-col h-full">
             <div className="bg-white/80 dark:bg-slate-900/60 backdrop-blur-xl border border-[#FE9EC7]/50 dark:border-slate-800/80 rounded-3xl p-6 shadow-sm dark:shadow-xl transition-colors flex-1 flex flex-col">
               <div className="flex justify-between items-center mb-5">
@@ -255,7 +310,6 @@ export default function DataDashboard() {
             </div>
 
             <div className="p-6 overflow-y-auto custom-scrollbar flex-1 space-y-8">
-               {/* Danh sách phân chia theo Module */}
                <div className="space-y-6">
                   {(['Work', 'Study', 'Grow'] as const).map(category => {
                      const moduleTasks = sortedTasks.filter(t => t.category === category);
