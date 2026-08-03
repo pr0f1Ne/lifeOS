@@ -486,9 +486,6 @@ export default function StudyDashboard() {
                       </div>
                     )) : <EmptyState message="No schedule for today." icon={<Calendar size={32}/>} />}
                   </div>
-                  <button onClick={() => setActiveTab('sessions')} className="w-full mt-6 bg-gradient-to-r from-[#FE9EC7] to-pink-400 dark:from-blue-600 dark:to-indigo-600 hover:brightness-105 text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all shadow-md">
-                    <Play size={16} className="fill-current"/> Start Study Session
-                  </button>
                 </div>
 
                 <div className="lg:col-span-1 space-y-6">
@@ -793,8 +790,10 @@ export default function StudyDashboard() {
 
           {/* TAB 4: SESSIONS */}
           {activeTab === 'sessions' && (
-            <div className="flex flex-col items-center justify-center h-[60vh] animate-in zoom-in-95">
-              <div className="bg-white/90 dark:bg-slate-900/80 border border-[#FE9EC7] dark:border-slate-700 p-10 rounded-3xl text-center max-w-md w-full shadow-2xl relative overflow-hidden transition-colors duration-500">
+            // Sửa h-[60vh] thành min-h-[60vh] py-8 để tự động giãn nở
+            <div className="flex flex-col items-center justify-center min-h-[60vh] py-8 animate-in zoom-in-95">
+              {/* Giảm p-10 xuống p-8 để tiết kiệm không gian dọc */}
+              <div className="bg-white/90 dark:bg-slate-900/80 border border-[#FE9EC7] dark:border-slate-700 p-8 rounded-3xl text-center max-w-md w-full shadow-2xl relative transition-colors duration-500 overflow-hidden">
                 <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-[#FE9EC7] to-pink-400 dark:from-blue-500 dark:to-purple-500"></div>
                 <h2 className="text-2xl font-black mb-2 text-slate-800 dark:text-white transition-colors">Focus Mode</h2>
                 <p className="text-slate-500 dark:text-slate-400 text-sm mb-6 transition-colors">Select an active course and start your study session.</p>
@@ -815,7 +814,8 @@ export default function StudyDashboard() {
                 </div>
 
                 {selectedCourseId && (
-                  <div className="mb-8 text-left animate-in fade-in">
+                  // Giảm khoảng cách margin dưới (mb-8 -> mb-6)
+                  <div className="mb-6 text-left animate-in fade-in">
                     <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-2 uppercase transition-colors">Select Task (Optional)</label>
                     <select
                       value={selectedTaskId}
@@ -831,11 +831,12 @@ export default function StudyDashboard() {
                   </div>
                 )}
 
-                <div className="text-7xl font-mono font-black tracking-tight text-slate-800 dark:text-white mb-10 drop-shadow-sm dark:drop-shadow-lg transition-colors">
+                {/* Giảm size chữ và margin của đồng hồ một chút (text-7xl -> text-6xl, mb-10 -> mb-8) */}
+                <div className="text-6xl font-mono font-black tracking-tight text-slate-800 dark:text-white mb-8 drop-shadow-sm dark:drop-shadow-lg transition-colors">
                   {formatTime(timerSeconds)}
                 </div>
 
-                <div className="flex justify-center gap-4">
+                <div className="flex justify-center gap-4 relative z-10">
                   {!isTimerActive ? (
                     <button onClick={handleStartSession} className="px-8 py-4 bg-slate-800 dark:bg-white text-white dark:text-black hover:opacity-90 rounded-full font-bold text-lg flex items-center gap-2 transition-all shadow-xl">
                       <Play size={20} className="fill-current"/> Start Learning
